@@ -3,6 +3,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\SecurityController;
+use App\Http\Controllers\Api\OrganizationController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -20,6 +21,11 @@ Route::prefix('v1')->group(function () {
         Route::get('/users', fn()=>response()->json(['success'=>true,'data'=>[],'meta'=>['pagination'=>['page'=>1,'per_page'=>25,'total'=>0]]]));
         Route::get('/roles', fn()=>response()->json(['success'=>true,'data'=>[]]));
         Route::get('/permissions', fn()=>response()->json(['success'=>true,'data'=>[]]));
+        foreach (['organizations','hospitals','branches','departments','specialties','services','staff-assignments','staff-transfers','operating-hours','holidays','licenses','documents','numbering-sequences'] as $resource) {
+            Route::get('/'.$resource, [OrganizationController::class, 'index'])->defaults('resource', $resource);
+            Route::post('/'.$resource, [OrganizationController::class, 'store'])->defaults('resource', $resource);
+            Route::get('/'.$resource.'/{id}', [OrganizationController::class, 'show'])->defaults('resource', $resource);
+        }
     });
     Route::post('/auth/forgot-password', fn()=>response()->json(['success'=>true,'message'=>'If the account exists, recovery instructions will be sent.']));
     Route::post('/auth/reset-password', fn()=>response()->json(['success'=>true,'message'=>'Password reset request accepted for processing.']));

@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Hospitals(){return <ResourcePage title="Hospitals" description="Manage hospitals within the current healthcare organization." resource="hospital" createHref="/hospitals/create"/>}

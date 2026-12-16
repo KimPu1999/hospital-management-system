@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Holidays(){return <ResourcePage title="Holidays & closures" description="Manage organization, hospital, and branch-specific holiday calendars." resource="holiday" createHref="/holidays"/>}

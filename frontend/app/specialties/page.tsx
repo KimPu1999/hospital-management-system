@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Specialties(){return <ResourcePage title="Medical specialties" description="Maintain the specialty catalog without automatically granting clinical privileges." resource="specialty" createHref="/specialties"/>}

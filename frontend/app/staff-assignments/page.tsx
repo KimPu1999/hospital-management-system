@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Assignments(){return <ResourcePage title="Staff assignments" description="Assign authorized staff to organizations, hospitals, branches, and departments." resource="assignment" createHref="/staff-assignments"/>}

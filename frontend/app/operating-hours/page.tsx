@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Hours(){return <ResourcePage title="Operating hours" description="Configure weekly schedules, overnight intervals, and authorized exceptions." resource="schedule" createHref="/operating-hours"/>}

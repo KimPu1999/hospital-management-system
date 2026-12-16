@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Licenses(){return <ResourcePage title="Licenses" description="Track license references and manual verification status without asserting regulatory validity." resource="license" createHref="/licenses"/>}

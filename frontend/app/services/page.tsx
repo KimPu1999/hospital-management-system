@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Services(){return <ResourcePage title="Hospital services" description="Manage public service availability separately from future pricing and clinical orders." resource="service" createHref="/services"/>}

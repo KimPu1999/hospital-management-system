@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Departments(){return <ResourcePage title="Departments" description="Configure clinical and administrative departments by hospital and branch." resource="department" createHref="/departments/create"/>}

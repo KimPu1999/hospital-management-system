@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Branches(){return <ResourcePage title="Branches" description="Manage main, satellite, outpatient, and specialist branches." resource="branch" createHref="/branches/create"/>}

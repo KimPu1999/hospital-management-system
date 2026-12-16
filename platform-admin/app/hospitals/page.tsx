@@ -1,0 +1,1 @@
+export default function Hospitals(){return <main className="admin-content"><div className="admin-card"><h1>Hospitals</h1><p className="muted">Hospital records will appear from authorized platform API data.</p></div></main>}

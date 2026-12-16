@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Documents(){return <ResourcePage title="Organization documents" description="Private, authorized administrative documents with verification and expiry tracking." resource="document" createHref="/documents"/>}

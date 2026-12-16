@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Organization(){return <ResourcePage title="Organization" description="Manage the healthcare organization that owns your hospitals." resource="organization" createHref="/organization/hierarchy"/>}

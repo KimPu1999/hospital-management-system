@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Transfers(){return <ResourcePage title="Staff transfers" description="Preserve assignment history and effective transfer dates." resource="transfer" createHref="/staff-transfers"/>}
