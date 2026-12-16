@@ -12,8 +12,8 @@ $json = static function (array $body, int $status = 200) use ($requestId): never
 };
 $ok = static fn(array $data = [], string $message = 'Request completed successfully') => $json(['success'=>true,'message'=>$message,'data'=>$data,'meta'=>['request_id'=>$requestId]]);
 
-if ($method === 'GET' && $path === '/api/v1/health') $ok(['status'=>'ok','service'=>'medicore-api']);
-if ($method === 'GET' && $path === '/api/v1/ready') $ok(['status'=>'ready','checks'=>['application'=>true,'database'=>false,'redis'=>false]], 'Readiness reported');
+if ($method === 'GET' && $path === '/api/v1/health') $ok(['status'=>'ok','service'=>'medicore-api','runtime'=>'php-fallback','laravel_booted'=>false]);
+if ($method === 'GET' && $path === '/api/v1/ready') $json(['success'=>false,'message'=>'Application readiness is blocked: Laravel runtime, PostgreSQL and Redis are not verified.','code'=>'APPLICATION_NOT_READY','data'=>['status'=>'not_ready','runtime'=>'php-fallback','laravel_booted'=>false,'checks'=>['application'=>false,'database'=>false,'redis'=>false]],'meta'=>['request_id'=>$requestId]],503);
 if ($method === 'GET' && $path === '/api/v1/version') $ok(['version'=>'0.1.0','phase'=>'01']);
 if ($method === 'GET' && $path === '/api/v1/context') $ok(['tenant'=>null,'hospital'=>null,'branch'=>null]);
 if ($method === 'GET' && $path === '/api/v1/auth/me') $json(['success'=>false,'message'=>'Unauthenticated','code'=>'UNAUTHENTICATED','request_id'=>$requestId],401);
