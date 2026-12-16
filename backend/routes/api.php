@@ -22,11 +22,19 @@ use App\Http\Controllers\Api\RevenueCycleController;
 use App\Http\Controllers\Api\FinanceController;
 use App\Http\Controllers\Api\HrController;
 use App\Http\Controllers\Api\AssetManagementController;
+use App\Http\Controllers\Api\PatientPortalController;
+use App\Http\Controllers\Api\StaffMobileController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
     Route::get('/version', [HealthController::class, 'version']);
     Route::post('/auth/login', [AuthController::class, 'login']);
+    foreach (['register','login','logout','verify','resend-verification','forgot-password','reset-password','mfa/setup','mfa/confirm','mfa/challenge','mfa/recovery','reauthenticate'] as $action) {
+        Route::post('/patient/auth/'.$action, [PatientPortalController::class, 'auth'])->defaults('action',$action);
+    }
+    foreach (['hospitals','hospitals/{slug}','branches','departments','specialties','services','doctors','doctors/{slug}','appointment-availability','health-education','help-center'] as $resource) {
+        Route::get('/public/'.$resource, [PatientPortalController::class, 'publicIndex'])->defaults('resource',$resource);
+    }
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/auth/me', [AuthController::class, 'me']);
@@ -285,6 +293,37 @@ Route::prefix('v1')->group(function () {
         }
         foreach (['hr/employees/{id}/history','hr/rosters/{id}/validate','hr/rosters/{id}/submit','hr/rosters/{id}/approve','hr/rosters/{id}/publish','hr/payroll/runs/{id}','hr/payroll/runs/{id}/calculate','hr/payroll/runs/{id}/validate','hr/payroll/runs/{id}/submit','hr/payroll/runs/{id}/approve','hr/payroll/runs/{id}/post','hr/payroll/runs/{id}/reverse','hr/payroll/runs/{id}/close','employee/me'] as $resource) {
             Route::get('/'.$resource, [HrController::class, 'index'])->defaults('resource',$resource);
+        }
+        foreach (['profile','profile/preferences','identity','card','emergency-contacts','appointments','appointment-availability','telemedicine','health-records/summary','health-records/timeline','visits','diagnoses','laboratory-results','laboratory-trends','radiology-reports','prescriptions','medications','allergies','immunizations','admissions','surgeries','discharge-summaries','rehabilitation-plans','documents','record-correction-requests','billing/summary','invoices','payments','receipts','deposits','refunds','payment-methods','insurance/policies','insurance/eligibility','insurance/pre-authorizations','insurance/claims','family','family/access-requests','delegates','consents','privacy/data-requests','conversations','support/tickets','notifications','notification-preferences','medication-reminders','dashboard'] as $resource) {
+            Route::get('/patient/'.$resource, [PatientPortalController::class, 'index'])->defaults('resource',$resource);
+            Route::post('/patient/'.$resource, [PatientPortalController::class, 'store'])->defaults('resource',$resource);
+            Route::get('/patient/'.$resource.'/{id}', [PatientPortalController::class, 'show'])->defaults('resource',$resource);
+        }
+        foreach (['profile/correction-requests','identity/verification-requests','card/reissue','emergency-contacts','documents/upload','documents/{id}/download-grant','record-correction-requests','payment-intents','payment-proofs','refund-requests','insurance/policy-requests','insurance/eligibility-requests','family/access-requests','delegates/invite','context/switch','privacy/data-requests','privacy/account-closure','conversations/{id}/messages','conversations/{id}/attachments','support/tickets','support/tickets/{id}/messages','feedback','reviews','devices/push-token','medication-reminders'] as $resource) {
+            Route::post('/patient/'.$resource, [PatientPortalController::class, 'store'])->defaults('resource',$resource);
+        }
+        foreach (['appointments','telemedicine','health-records','documents','billing/invoices','billing/payments','insurance/claims','support/tickets','family/access-requests','delegates','notifications','medication-reminders','patient'] as $resource) {
+            foreach (['reschedule','cancel','check-in','consent','join','leave','access-grant','progress','read','read-all','acknowledge','accept','withdraw','revoke','close'] as $action) {
+                Route::post('/patient/'.$resource.'/{id}/'.$action, [PatientPortalController::class, 'action'])->defaults('resource',$resource)->defaults('action',$action);
+            }
+        }
+        foreach (['patient/appointments/{id}/queue','patient/telemedicine/{id}/status','patient/telemedicine/{id}/summary','patient/health-records/laboratory-results/{id}','patient/health-records/radiology-reports/{id}','patient/prescriptions/{id}','patient/billing/invoices/{id}','patient/billing/payments/{id}','patient/insurance/claims/{id}','patient/conversations/{id}','patient/support/tickets/{id}'] as $resource) {
+            Route::get('/'.$resource, [PatientPortalController::class, 'show'])->defaults('resource',$resource);
+        }
+        foreach (['staff/context','staff/assignments','staff/assigned-patients','staff/patients/search','staff/mobile/devices','staff/mobile/configuration','staff/mobile/permissions','staff/mobile/clinical-privileges','staff/mobile/sync/status','staff/mobile/sync/conflicts','staff/notifications','staff/notification-preferences','doctor/dashboard','doctor/appointments','doctor/opd-queue','doctor/ward-rounds','doctor/tasks','doctor/critical-results','doctor/telemedicine','doctor/discharge-reviews','nurse/dashboard','nurse/stations','nurse/assigned-patients','nurse/tasks','nursing/assessments','nursing/care-plans','nursing/safety-checklists','employee/profile','employee/duty-roster','employee/attendance','employee/leave-balances','employee/credentials','employee/payslips','equipment/operational-status','maintenance/work-orders','staff/mobile/sync/operations'] as $resource) {
+            Route::get('/'.$resource, [StaffMobileController::class, 'index'])->defaults('resource',$resource);
+            Route::post('/'.$resource, [StaffMobileController::class, 'store'])->defaults('resource',$resource);
+        }
+        foreach (['staff/context/switch','staff/mobile/devices','staff/mobile/push-tokens','staff/mobile/sync/drafts','staff/patients/resolve-scan','employee/attendance/check-in','employee/attendance/check-out','employee/leave-requests','equipment/resolve-scan','maintenance/breakdown-reports','staff/mobile/sync/conflicts'] as $resource) {
+            Route::post('/'.$resource, [StaffMobileController::class, 'store'])->defaults('resource',$resource);
+        }
+        foreach (['staff/mobile/devices','staff/mobile/sessions','staff/notifications','staff/mobile/sync/conflicts','staff/mobile/sync/operations','doctor/appointments','doctor/critical-results','nursing/tasks','nursing/care-plans','emar/administrations','equipment','maintenance/work-orders','clinical-handovers'] as $resource) {
+            Route::get('/'.$resource.'/{id}', [StaffMobileController::class, 'show'])->defaults('resource',$resource);
+        }
+        foreach (['staff/mobile/devices','staff/mobile/sync/conflicts','staff/notifications','staff/mobile/sync/operations','doctor/appointments','doctor/critical-results','clinical-notes','prescriptions','laboratory/orders','radiology/orders','nursing/assessments','nursing/care-plans','nursing/tasks','emar/administrations','clinical-handovers','equipment','maintenance/work-orders'] as $resource) {
+            foreach (['revoke','switch','resolve','read','sign','cosign','amend','addendum','entered-in-error','validate','cancel','acknowledge','document-action','complete','defer','escalate','verify','record','hold','refuse','correct','close'] as $action) {
+                Route::post('/'.$resource.'/{id}/'.$action, [StaffMobileController::class, 'action'])->defaults('resource',$resource)->defaults('action',$action);
+            }
         }
         foreach (['assets','assets/categories','assets/acquisitions','assets/capitalizations','assets/locations','assets/assignments','assets/transfers','assets/verifications','assets/reconciliations','biomedical/equipment','biomedical/recalls','biomedical/calibrations','biomedical/inspections','biomedical/downtime','fixed-assets','fixed-assets/components','fixed-assets/depreciation-policies','fixed-assets/depreciation-runs','fixed-assets/revaluations','fixed-assets/impairments','fixed-assets/disposals','fixed-assets/capital-projects','fixed-assets/reconciliation','maintenance/plans','maintenance/schedules','maintenance/requests','maintenance/work-orders','maintenance/breakdowns','maintenance/spare-parts','maintenance/warranties','maintenance/service-contracts','maintenance/vendor-services','facilities/buildings','facilities/floors','facilities/systems','facilities/inspections','facilities/incidents','facilities/utilities','facilities/meters','facilities/meter-readings','facilities/electrical','facilities/water','facilities/hvac','facilities/medical-gas','facilities/generators','facilities/ups','facilities/fire-safety','facilities/waste-management','facilities/monitoring','assets/dashboard','biomedical/dashboard','maintenance/dashboard','facilities/dashboard','fixed-assets/dashboard','assets/reports','maintenance/reports','facilities/reports'] as $resource) {
             Route::get('/'.$resource, [AssetManagementController::class, 'index'])->defaults('resource',$resource);
