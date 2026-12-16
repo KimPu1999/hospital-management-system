@@ -74,5 +74,17 @@ make stop
 
 Only synthetic development data is permitted. Clinical production readiness is **NO-GO**.
 
+## Recovery Phase 16 UI/UX verification
+
+The shared hospital shell now provides route-aware navigation, persisted sidebar and locale preferences, Light/Dark/System appearance modes, mobile drawer behavior, keyboard command-palette access, focus states, sticky table headings and controlled table overflow. Validate the available frontend scope with:
+
+```sh
+cd frontend
+npm run typecheck
+npm run build
+```
+
+Phase 16 remains **PARTIAL/BLOCKED** until Laravel, PostgreSQL, Redis, browser automation and Flutter tooling are available for the remaining runtime, performance, accessibility and device checks. See [docs/recovery/STEP_16_FINAL_IMPLEMENTATION_REPORT.md](docs/recovery/STEP_16_FINAL_IMPLEMENTATION_REPORT.md).
+
 See [docs/PHASE_01_IMPLEMENTATION_REPORT.md](docs/PHASE_01_IMPLEMENTATION_REPORT.md).
 

@@ -1,0 +1,22 @@
+/* Phase 16 semantic refinements. Kept separate so existing module styles remain stable. */
+:root { --focus-ring: 0 0 0 3px rgba(37, 99, 235, .28); }
+.nav a.active { background: rgba(13, 148, 136, .2); color: #83ece0; font-weight: 600; }
+.sidebar-collapsed .sidebar { width: 76px; padding-inline: 10px; }
+.sidebar-collapsed .sidebar .brand > span:last-child,
+.sidebar-collapsed .workspace div,
+.sidebar-collapsed .nav-label,
+.sidebar-collapsed .nav a > span:not(.nav-icon),
+.sidebar-collapsed .sidebar-foot .badge { display: none; }
+.sidebar-collapsed .workspace { justify-content: center; padding: 9px; }
+.sidebar-collapsed .nav a { justify-content: center; }
+button:disabled { cursor: not-allowed; opacity: .6; }
+.btn:focus-visible, .search-trigger:focus-visible, .profile-chip:focus-visible,
+.header-actions select:focus-visible { box-shadow: var(--focus-ring); }
+.data-table th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.table-wrap { max-width: 100%; overscroll-behavior-inline: contain; }
+.content { width: 100%; overflow-x: hidden; }
+@media (prefers-color-scheme: dark) {
+  .theme-system { --bg: #0f172a; --surface: #1e293b; --surface-2: #334155; --text: #f8fafc; --muted: #a9b8c8; --line: #334155; color-scheme: dark; }
+  .theme-system .header-actions select { background: var(--surface); color: var(--text); border-color: #475569; }
+  .theme-system .data-table td { border-color: #334155; }
+}
