@@ -20,6 +20,8 @@ use App\Http\Controllers\Api\ConnectedCareController;
 use App\Http\Controllers\Api\SupplyChainController;
 use App\Http\Controllers\Api\RevenueCycleController;
 use App\Http\Controllers\Api\FinanceController;
+use App\Http\Controllers\Api\HrController;
+use App\Http\Controllers\Api\AssetManagementController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -270,6 +272,32 @@ Route::prefix('v1')->group(function () {
         }
         foreach (['finance/context/switch','finance/accounts/tree','finance/accounts/{id}/activity','finance/general-ledger/accounts/{id}','finance/subledgers/{type}','finance/trial-balance/export','finance/statement-runs/{id}/pdf','finance/receivables/reconciliation','finance/payables/suppliers/{id}','finance/grni/aging','finance/bank-reconciliations/{id}','finance/bank-reconciliations/{id}/pdf','finance/budgets/{id}/utilization','finance/consolidation/runs/{id}/statements','finance/period-closes/{id}','finance/reconciliations/{id}','finance/approvals'] as $resource) {
             Route::get('/'.$resource, [FinanceController::class, 'index'])->defaults('resource',$resource);
+        }
+        foreach (['hr/employees','hr/positions','hr/employment-grades','hr/contracts','hr/recruitment/vacancies','hr/recruitment/applicants','hr/recruitment/applications','hr/recruitment/interviews','hr/recruitment/offers','hr/onboarding','hr/probation','hr/transfers','hr/promotions','hr/offboarding','hr/performance-cycles','hr/performance-reviews','hr/training/courses','hr/training/sessions','hr/training/enrollments','hr/credentials','hr/attendance','hr/attendance/devices','hr/attendance/events','hr/attendance/corrections','hr/attendance/reports','hr/shifts','hr/rosters','hr/shift-swaps','hr/on-call','hr/staffing/coverage','hr/leave/types','hr/leave/balances','hr/leave/requests','hr/overtime/requests','hr/payroll/salary-structures','hr/payroll/components','hr/payroll/periods','hr/payroll/runs','hr/payroll/payslips','hr/payroll/payment-batches','hr/payroll/adjustments','hr/payroll/reconciliation','hr/payroll/account-mappings','hr/loans','hr/advances','hr/benefits','hr/final-settlements','employee/me','employee/me/attendance','employee/me/roster','employee/me/leave','employee/me/overtime','employee/me/payslips','employee/me/training','employee/me/loans','employee/me/notifications','hr/dashboard','hr/attendance/dashboard','hr/payroll/dashboard','hr/reports','hr/reports/exports'] as $resource) {
+            Route::get('/'.$resource, [HrController::class, 'index'])->defaults('resource',$resource);
+            Route::post('/'.$resource, [HrController::class, 'store'])->defaults('resource',$resource);
+            Route::get('/'.$resource.'/{id}', [HrController::class, 'show'])->defaults('resource',$resource);
+        }
+        foreach (['hr/employees','hr/positions','hr/employment-grades','hr/contracts','hr/recruitment/vacancies','hr/recruitment/applicants','hr/recruitment/applications','hr/recruitment/interviews','hr/recruitment/offers','hr/onboarding','hr/probation','hr/transfers','hr/promotions','hr/offboarding','hr/performance-reviews','hr/training/courses','hr/training/sessions','hr/training/enrollments','hr/credentials','hr/attendance','hr/attendance/check-in','hr/attendance/check-out','hr/attendance/corrections','hr/shifts','hr/rosters','hr/shift-swaps','hr/on-call','hr/leave/requests','hr/overtime/requests','hr/payroll/salary-structures','hr/payroll/components','hr/payroll/periods','hr/payroll/runs','hr/payroll/payslips','hr/payroll/payment-batches','hr/payroll/adjustments','hr/payroll/reconciliation','hr/loans','hr/advances','hr/benefits','hr/final-settlements','employee/me/attendance','employee/me/leave','employee/me/overtime','employee/me/payslips'] as $resource) {
+            foreach (['activate','suspend','archive','submit','approve','reject','cancel','validate','publish','amend','open','close','calculate','post','reverse','reconcile','review','verify','assign','transfer','promote','complete','request-changes'] as $action) {
+                Route::post('/'.$resource.'/{id}/'.$action, [HrController::class, 'action'])->defaults('resource',$resource)->defaults('action',$action);
+            }
+        }
+        foreach (['hr/employees/{id}/history','hr/rosters/{id}/validate','hr/rosters/{id}/submit','hr/rosters/{id}/approve','hr/rosters/{id}/publish','hr/payroll/runs/{id}','hr/payroll/runs/{id}/calculate','hr/payroll/runs/{id}/validate','hr/payroll/runs/{id}/submit','hr/payroll/runs/{id}/approve','hr/payroll/runs/{id}/post','hr/payroll/runs/{id}/reverse','hr/payroll/runs/{id}/close','employee/me'] as $resource) {
+            Route::get('/'.$resource, [HrController::class, 'index'])->defaults('resource',$resource);
+        }
+        foreach (['assets','assets/categories','assets/acquisitions','assets/capitalizations','assets/locations','assets/assignments','assets/transfers','assets/verifications','assets/reconciliations','biomedical/equipment','biomedical/recalls','biomedical/calibrations','biomedical/inspections','biomedical/downtime','fixed-assets','fixed-assets/components','fixed-assets/depreciation-policies','fixed-assets/depreciation-runs','fixed-assets/revaluations','fixed-assets/impairments','fixed-assets/disposals','fixed-assets/capital-projects','fixed-assets/reconciliation','maintenance/plans','maintenance/schedules','maintenance/requests','maintenance/work-orders','maintenance/breakdowns','maintenance/spare-parts','maintenance/warranties','maintenance/service-contracts','maintenance/vendor-services','facilities/buildings','facilities/floors','facilities/systems','facilities/inspections','facilities/incidents','facilities/utilities','facilities/meters','facilities/meter-readings','facilities/electrical','facilities/water','facilities/hvac','facilities/medical-gas','facilities/generators','facilities/ups','facilities/fire-safety','facilities/waste-management','facilities/monitoring','assets/dashboard','biomedical/dashboard','maintenance/dashboard','facilities/dashboard','fixed-assets/dashboard','assets/reports','maintenance/reports','facilities/reports'] as $resource) {
+            Route::get('/'.$resource, [AssetManagementController::class, 'index'])->defaults('resource',$resource);
+            Route::post('/'.$resource, [AssetManagementController::class, 'store'])->defaults('resource',$resource);
+            Route::get('/'.$resource.'/{id}', [AssetManagementController::class, 'show'])->defaults('resource',$resource);
+        }
+        foreach (['assets','assets/transfers','assets/verifications','assets/reconciliations','biomedical/equipment','biomedical/recalls','biomedical/calibrations','biomedical/inspections','fixed-assets/depreciation-runs','fixed-assets/revaluations','fixed-assets/impairments','fixed-assets/disposals','fixed-assets/reconciliation','maintenance/requests','maintenance/work-orders','maintenance/breakdowns','maintenance/spare-parts','maintenance/warranties','maintenance/service-contracts','facilities/inspections','facilities/incidents','facilities/meter-readings','facilities/monitoring'] as $resource) {
+            foreach (['approve','dispatch','receive','assign','return','commission','quarantine','release','start','complete','inspect','close','calculate','post','reverse','reconcile','verify','schedule','reschedule','acknowledge','resolve','retire'] as $action) {
+                Route::post('/'.$resource.'/{id}/'.$action, [AssetManagementController::class, 'action'])->defaults('resource',$resource)->defaults('action',$action);
+            }
+        }
+        foreach (['assets/{id}','assets/{id}/history','assets/{id}/tags','biomedical/equipment/{id}','biomedical/equipment/{id}/history','maintenance/work-orders/{id}','maintenance/work-orders/{id}/tasks','fixed-assets/depreciation-runs/{id}','facilities/buildings/{id}/history'] as $resource) {
+            Route::get('/'.$resource, [AssetManagementController::class, 'index'])->defaults('resource',$resource);
         }
     });
     Route::post('/auth/forgot-password', fn()=>response()->json(['success'=>true,'message'=>'If the account exists, recovery instructions will be sent.']));
