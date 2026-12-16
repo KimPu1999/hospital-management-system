@@ -1,0 +1,2 @@
+import Shell from '../../../components/Shell';import {Card,EmptyState} from '../../../components/ui';
+export default function MfaSetup(){return <Shell title="MFA setup"><div className="page-heading"><div><h1>Multi-factor authentication</h1><p>Protect your account with an authenticator app.</p></div></div><Card><EmptyState title="MFA enrollment is not yet connected" description="The backend foundation includes MFA settings and challenge tables. QR secrets will only be shown after server-side enrollment and confirmation are implemented."/></Card></Shell>}
