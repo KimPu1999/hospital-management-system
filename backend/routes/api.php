@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\ClinicalController;
 use App\Http\Controllers\Api\EhrController;
 use App\Http\Controllers\Api\MedicationController;
 use App\Http\Controllers\Api\LaboratoryController;
+use App\Http\Controllers\Api\RadiologyController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -122,6 +123,21 @@ Route::prefix('v1')->group(function () {
         }
         Route::get('/laboratory/collection-queue', [LaboratoryController::class, 'index'])->defaults('resource','laboratory collection queue');
         Route::get('/laboratory/worklists', [LaboratoryController::class, 'index'])->defaults('resource','laboratory worklists');
+        foreach (['radiology/departments','radiology/sections','radiology/staff','radiology/competencies','imaging-modalities','imaging-rooms','imaging-procedures','imaging-procedure-categories','imaging-terminology-mappings','imaging-catalog-imports','imaging-price-lists','imaging-orders','radiology-accessions','imaging-availability','imaging-appointments','imaging-calendar','radiology/queue','imaging-safety-templates','imaging-safety-screenings','mri-implant-records','contrast-administrations','radiation-dose-records','radiology/worklists','imaging-performed-procedures','pacs/connections','pacs/devices','pacs/health','dicom/studies','dicom/ingestion-events','dicom/reconciliation-requests','dicom/imports','radiology-reports','radiology-report-templates','radiology-critical-policies','radiology-critical-findings','radiology-follow-up-tasks','radiology-equipment','radiology-qc-runs','radiology-quality-holds','radiology-incidents','radiology/dashboard','radiology/pending-results','radiology/reports/modality-utilization','radiology/reports/turnaround-time','radiology/reports/critical-findings','radiology/reports/quality-control','radiology/reports/storage-utilization','patient-portal/imaging-orders','patient-portal/imaging-appointments','patient-portal/imaging-studies','patient-portal/radiology-reports'] as $resource) {
+            Route::get('/'.$resource, [RadiologyController::class, 'index'])->defaults('resource', $resource);
+            Route::post('/'.$resource, [RadiologyController::class, 'store'])->defaults('resource', $resource);
+        }
+        foreach (['radiology/departments','imaging-modalities','imaging-procedures','imaging-orders','radiology-accessions','imaging-appointments','imaging-safety-screenings','imaging-performed-procedures','dicom/studies','radiology-reports','radiology-critical-findings','radiology-equipment'] as $resource) {
+            Route::get('/'.$resource.'/{id}', [RadiologyController::class, 'show'])->defaults('resource', $resource);
+        }
+        foreach (['review','publish','archive','sign','accept','amend','cancel','confirm','reschedule','check-in','submit','clearance','verify-identity','start','complete','hold','repeat-request','review','notify','acknowledge','escalate','approve','release','reprocess'] as $action) {
+            foreach (['imaging-orders','imaging-appointments','imaging-safety-screenings','imaging-performed-procedures','radiology-reports','radiology-critical-findings','radiology-equipment','radiology-qc-runs','radiology-quality-holds','dicom-reconciliation-requests'] as $resource) {
+                Route::post('/'.$resource.'/{id}/'.$action, [RadiologyController::class, 'action'])->defaults('resource',$resource)->defaults('action',$action);
+            }
+        }
+        Route::get('/radiology/worklists', [RadiologyController::class, 'index'])->defaults('resource','radiology worklists');
+        Route::get('/dicom/studies/{id}/series', [RadiologyController::class, 'index'])->defaults('resource','dicom series');
+        Route::get('/dicom/series/{id}/instances', [RadiologyController::class, 'index'])->defaults('resource','dicom instances');
     });
     Route::post('/auth/forgot-password', fn()=>response()->json(['success'=>true,'message'=>'If the account exists, recovery instructions will be sent.']));
     Route::post('/auth/reset-password', fn()=>response()->json(['success'=>true,'message'=>'Password reset request accepted for processing.']));
