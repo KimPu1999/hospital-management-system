@@ -8,6 +8,8 @@ use App\Http\Controllers\Api\PatientController;
 use App\Http\Controllers\Api\SchedulingController;
 use App\Http\Controllers\Api\ClinicalController;
 use App\Http\Controllers\Api\EhrController;
+use App\Http\Controllers\Api\MedicationController;
+use App\Http\Controllers\Api\LaboratoryController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -88,6 +90,38 @@ Route::prefix('v1')->group(function () {
         foreach (['health-record','health-summary','clinical-timeline','diagnoses','allergies','medications','immunizations','clinical-documents','consents'] as $resource) {
             Route::get('/patient-portal/'.$resource, [EhrController::class, 'index'])->defaults('resource','patient-portal-'.$resource);
         }
+        foreach (['medications','medication-generics','medication-brands','medication-ingredients','medication-classifications','medication-manufacturers','medication-dosage-forms','medication-routes','medication-units','medication-catalog-imports','formularies','non-formulary-requests','prescriptions','prescription-templates','medication-safety-alerts','medication-safety-rules','medication-knowledge-sources','pharmacist-reviews','dispensings','medication-returns','pharmacies','pharmacy-counters','pharmacy-stock','medication-batches','pharmacy-stock-ledger','pharmacy-stock-receipts','pharmacy-stock-transfers','pharmacy-stock-adjustments','pharmacy-stock-counts','pharmacy-stock-reconciliations','medication-recalls','medication-quarantines','medication-disposals','pharmacy/low-stock','pharmacy/near-expiry','pharmacy/expired-stock','pharmacy/dashboard','pharmacy/reports/dispensing','pharmacy/reports/consumption','pharmacy/reports/stock-balance','pharmacy/reports/stock-valuation','pharmacy/reports/expiry','pharmacy/reports/controlled-medications','pharmacy/reports/medication-safety','pharmacy/reports/recalls','patient-portal/prescriptions','patient-portal/medication-history','patient-portal/dispensings','patient-portal/medication-instructions'] as $resource) {
+            Route::get('/'.$resource, [MedicationController::class, 'index'])->defaults('resource', $resource);
+            Route::post('/'.$resource, [MedicationController::class, 'store'])->defaults('resource', $resource);
+        }
+        Route::get('/medications/{id}', [MedicationController::class, 'show'])->defaults('resource','medications');
+        Route::get('/prescriptions/{id}', [MedicationController::class, 'show'])->defaults('resource','prescriptions');
+        Route::get('/dispensings/{id}', [MedicationController::class, 'show'])->defaults('resource','dispensings');
+        Route::get('/medication-batches/{id}', [MedicationController::class, 'show'])->defaults('resource','medication-batches');
+        foreach (['validate','sign','amend','cancel','safety-assessment','pharmacist-review','reserve-stock','prepare','verify','handover','reverse','review','approve','reject','activate','complete','release','post','dispatch','receive','submit','reconcile'] as $action) {
+            Route::post('/prescriptions/{id}/'.$action, [MedicationController::class, 'action'])->defaults('resource','prescriptions');
+            Route::post('/dispensings/{id}/'.$action, [MedicationController::class, 'action'])->defaults('resource','dispensings');
+        }
+        Route::get('/pharmacy/review-queue', [MedicationController::class, 'index'])->defaults('resource','pharmacy review queue');
+        Route::get('/pharmacy/dispensing-queue', [MedicationController::class, 'index'])->defaults('resource','pharmacy dispensing queue');
+        Route::get('/pharmacy/stock-ledger', [MedicationController::class, 'index'])->defaults('resource','pharmacy stock ledger');
+        foreach (['laboratories','laboratory-sections','laboratory-workstations','laboratory-staff','laboratory-competencies','laboratory-tests','laboratory-test-categories','laboratory-panels','laboratory-terminology-mappings','laboratory-catalog-imports','laboratory-price-lists','laboratory-orders','laboratory-accessions','specimen-types','specimen-containers','specimens','specimen-transports','laboratory/worklists','laboratory-test-executions','laboratory-referral-requests','laboratory-instruments','laboratory-instrument-messages','laboratory-results','laboratory-reference-intervals','laboratory-critical-policies','laboratory-critical-events','laboratory-delta-reviews','laboratory-qc-materials','laboratory-qc-runs','laboratory-quality-holds','laboratory-calibrations','laboratory-nonconformities','laboratory-reagents','laboratory-reagent-lots','laboratory-reagent-stock','laboratory-reagent-consumptions','laboratory-equipment','laboratory-diagnostic-reports','laboratory/pending-results','laboratory/dashboard','laboratory/reports/turnaround-time','laboratory/reports/test-volume','laboratory/reports/specimen-rejections','laboratory/reports/critical-results','laboratory/reports/quality-control','patient-portal/laboratory-orders','patient-portal/laboratory-results'] as $resource) {
+            Route::get('/'.$resource, [LaboratoryController::class, 'index'])->defaults('resource', $resource);
+            Route::post('/'.$resource, [LaboratoryController::class, 'store'])->defaults('resource', $resource);
+        }
+        foreach (['laboratories','laboratory-tests','laboratory-orders','laboratory-accessions','specimens','laboratory-test-executions','laboratory-results','laboratory-instruments','laboratory-critical-events','laboratory-diagnostic-reports'] as $resource) {
+            Route::get('/'.$resource.'/{id}', [LaboratoryController::class, 'show'])->defaults('resource', $resource);
+        }
+        foreach (['sign','accept','amend','cancel','verify-identity','collect','labels','reprint','aliquots','dispatch','receive','reject','recollect','quarantine','store','retrieve','disposal-request','assign','start','hold','repeat','complete','reprocess','submit','verify','approve','invalidate','acknowledge','escalate','review','release','publish','archive'] as $action) {
+            Route::post('/laboratory-orders/{id}/'.$action, [LaboratoryController::class, 'action'])->defaults('resource','laboratory-orders')->defaults('action',$action);
+            Route::post('/specimens/{id}/'.$action, [LaboratoryController::class, 'action'])->defaults('resource','specimens')->defaults('action',$action);
+            Route::post('/laboratory-test-executions/{id}/'.$action, [LaboratoryController::class, 'action'])->defaults('resource','laboratory-test-executions')->defaults('action',$action);
+            Route::post('/laboratory-results/{id}/'.$action, [LaboratoryController::class, 'action'])->defaults('resource','laboratory-results')->defaults('action',$action);
+            Route::post('/laboratory-critical-events/{id}/'.$action, [LaboratoryController::class, 'action'])->defaults('resource','laboratory-critical-events')->defaults('action',$action);
+            Route::post('/laboratory-diagnostic-reports/{id}/'.$action, [LaboratoryController::class, 'action'])->defaults('resource','laboratory-diagnostic-reports')->defaults('action',$action);
+        }
+        Route::get('/laboratory/collection-queue', [LaboratoryController::class, 'index'])->defaults('resource','laboratory collection queue');
+        Route::get('/laboratory/worklists', [LaboratoryController::class, 'index'])->defaults('resource','laboratory worklists');
     });
     Route::post('/auth/forgot-password', fn()=>response()->json(['success'=>true,'message'=>'If the account exists, recovery instructions will be sent.']));
     Route::post('/auth/reset-password', fn()=>response()->json(['success'=>true,'message'=>'Password reset request accepted for processing.']));
