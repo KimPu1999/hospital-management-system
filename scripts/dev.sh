@@ -1,8 +1,25 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 source "$ROOT_DIR/scripts/dev-common.sh"
+EXTERNAL_NEXT_PUBLIC_API_URL_SET="${NEXT_PUBLIC_API_URL+x}"
+EXTERNAL_NEXT_PUBLIC_API_URL="${NEXT_PUBLIC_API_URL-}"
 load_env
+EXPECTED_API_URL="http://127.0.0.1:${API_PORT}/api/v1"
+if [[ "$EXTERNAL_NEXT_PUBLIC_API_URL_SET" == x && "$EXTERNAL_NEXT_PUBLIC_API_URL" != "$EXPECTED_API_URL" ]]; then
+  echo "ERROR: NEXT_PUBLIC_API_URL=$EXTERNAL_NEXT_PUBLIC_API_URL does not match MEDICORE_API_PORT=$API_PORT. Set both to $EXPECTED_API_URL or remove the override." >&2
+  exit 1
+fi
+export NEXT_PUBLIC_API_URL="$EXPECTED_API_URL"
+STARTED_SERVICES=()
+cleanup_partial_start(){
+  local name
+  echo "Startup failed; stopping only services started by this invocation." >&2
+  for ((i=${#STARTED_SERVICES[@]}-1; i>=0; i--)); do
+    name="${STARTED_SERVICES[$i]}"; stop_managed_service "$name" || true
+  done
+}
+trap cleanup_partial_start ERR
 [[ -f "$ROOT_DIR/backend/public/index.php" ]] || { echo "ERROR: backend/public/index.php is missing." >&2; exit 1; }
 for app in frontend platform-admin patient-portal; do
   [[ -x "$ROOT_DIR/$app/node_modules/.bin/next" ]] || { echo "ERROR: $app dependencies are missing. Run make setup first." >&2; exit 1; }
@@ -20,14 +37,21 @@ require_free_port api "$API_PORT" || exit 1
 require_free_port hospital "$HOSPITAL_PORT" || exit 1
 require_free_port platform "$PLATFORM_PORT" || exit 1
 require_free_port patient "$PATIENT_PORT" || exit 1
-start_managed api "$ROOT_DIR" "$(log_file api)" php -S "127.0.0.1:${API_PORT}" -t backend/public
-start_managed hospital "$ROOT_DIR/frontend" "$(log_file hospital)" npm run dev -- --hostname 127.0.0.1 -p "$HOSPITAL_PORT"
-start_managed platform "$ROOT_DIR/platform-admin" "$(log_file platform)" npm run dev -- --hostname 127.0.0.1 -p "$PLATFORM_PORT"
-start_managed patient "$ROOT_DIR/patient-portal" "$(log_file patient)" npm run dev -- --hostname 127.0.0.1 -p "$PATIENT_PORT"
+start_and_track(){ local name="$1"; shift; start_managed "$@"; if [[ "$MEDICORE_START_RESULT" == 'started' ]]; then STARTED_SERVICES+=("$name"); fi; return 0; }
+if [[ "${MEDICORE_START_REDIS:-false}" == 'true' ]]; then
+  command -v redis-server >/dev/null 2>&1 || { echo "ERROR: MEDICORE_START_REDIS=true but redis-server is not installed." >&2; exit 1; }
+  require_free_port redis "$REDIS_PORT" || exit 1
+  start_and_track redis redis "$ROOT_DIR" "$(log_file redis)" redis-server --bind 127.0.0.1 --port "$REDIS_PORT" --save '' --appendonly no
+fi
+start_and_track api api "$ROOT_DIR" "$(log_file api)" php -S "127.0.0.1:${API_PORT}" -t backend/public
+start_and_track hospital hospital "$ROOT_DIR/frontend" "$(log_file hospital)" npm run dev -- --hostname 127.0.0.1 -p "$HOSPITAL_PORT"
+start_and_track platform platform "$ROOT_DIR/platform-admin" "$(log_file platform)" npm run dev -- --hostname 127.0.0.1 -p "$PLATFORM_PORT"
+start_and_track patient patient "$ROOT_DIR/patient-portal" "$(log_file patient)" npm run dev -- --hostname 127.0.0.1 -p "$PATIENT_PORT"
 if [[ -f "$ROOT_DIR/artisan" ]]; then
-  start_managed queue "$ROOT_DIR" "$(log_file queue)" php artisan queue:work --tries=3
-  start_managed reverb "$ROOT_DIR" "$(log_file reverb)" php artisan reverb:start --host=127.0.0.1 --port="${REVERB_PORT:-8080}"
-  start_managed scheduler "$ROOT_DIR" "$(log_file scheduler)" php artisan schedule:work
+  require_free_port reverb "${REVERB_PORT:-8080}" || exit 1
+  start_and_track queue queue "$ROOT_DIR" "$(log_file queue)" php artisan queue:work --tries=3
+  start_and_track reverb reverb "$ROOT_DIR" "$(log_file reverb)" php artisan reverb:start --host=127.0.0.1 --port="${REVERB_PORT:-8080}"
+  start_and_track scheduler scheduler "$ROOT_DIR" "$(log_file scheduler)" php artisan schedule:work
 else
   for name in queue reverb scheduler; do
     echo "UNAVAILABLE: $name not started because Laravel artisan is missing." | tee "$(log_file "$name")"

@@ -6,12 +6,89 @@ LOG_DIR="$STATE_DIR/logs"
 ENV_FILE="${MEDICORE_ENV_FILE:-$ROOT_DIR/.env}"
 mkdir -p "$LOG_DIR"
 load_env() {
+  local had_api="${MEDICORE_API_PORT+x}" value_api="${MEDICORE_API_PORT-}" had_hospital="${MEDICORE_HOSPITAL_PORT+x}" value_hospital="${MEDICORE_HOSPITAL_PORT-}" had_platform="${MEDICORE_PLATFORM_PORT+x}" value_platform="${MEDICORE_PLATFORM_PORT-}" had_patient="${MEDICORE_PATIENT_PORT+x}" value_patient="${MEDICORE_PATIENT_PORT-}" had_api_url="${NEXT_PUBLIC_API_URL+x}" value_api_url="${NEXT_PUBLIC_API_URL-}"
   if [[ -f "$ENV_FILE" ]]; then set -a; source "$ENV_FILE"; set +a; fi
+  if [[ "$had_api" == x ]]; then MEDICORE_API_PORT="$value_api"; fi
+  if [[ "$had_hospital" == x ]]; then MEDICORE_HOSPITAL_PORT="$value_hospital"; fi
+  if [[ "$had_platform" == x ]]; then MEDICORE_PLATFORM_PORT="$value_platform"; fi
+  if [[ "$had_patient" == x ]]; then MEDICORE_PATIENT_PORT="$value_patient"; fi
+  if [[ "$had_api_url" == x ]]; then NEXT_PUBLIC_API_URL="$value_api_url"; fi
   API_PORT="${MEDICORE_API_PORT:-${API_PORT:-8000}}"; HOSPITAL_PORT="${MEDICORE_HOSPITAL_PORT:-${HOSPITAL_PORT:-3000}}"; PLATFORM_PORT="${MEDICORE_PLATFORM_PORT:-${PLATFORM_PORT:-3001}}"; PATIENT_PORT="${MEDICORE_PATIENT_PORT:-${PATIENT_PORT:-3002}}"
-  DB_HOST="${DB_HOST:-127.0.0.1}"; DB_PORT="${DB_PORT:-5433}"; REDIS_HOST="${REDIS_HOST:-127.0.0.1}"; REDIS_PORT="${REDIS_PORT:-6379}"
+  DB_HOST="${DB_HOST:-127.0.0.1}"; DB_PORT="${DB_PORT:-5433}"; REDIS_HOST="${REDIS_HOST:-127.0.0.1}"; REDIS_PORT="${REDIS_PORT:-6379}"; MEDICORE_START_REDIS="${MEDICORE_START_REDIS:-false}"
 }
 pid_file(){ echo "$STATE_DIR/$1.pid"; }
 log_file(){ echo "$LOG_DIR/$1.log"; }
 port_owner(){ command -v lsof >/dev/null 2>&1 && lsof -nP -iTCP:"$1" -sTCP:LISTEN -t 2>/dev/null | head -1 || true; }
-require_free_port(){ local owner; owner="$(port_owner "$2")"; [[ -z "$owner" ]] && return 0; echo "ERROR: $1 port $2 is occupied by PID $owner; change MEDICORE_*_PORT or stop it yourself." >&2; return 1; }
-start_managed(){ local name="$1" cwd="$2" logfile="$3"; shift 3; local pf; pf="$(pid_file "$name")"; if [[ -f "$pf" ]] && kill -0 "$(cat "$pf" 2>/dev/null)" 2>/dev/null; then echo "$name already running (PID $(cat "$pf"))"; return 0; fi; rm -f "$pf"; (cd "$cwd" && nohup "$@" >>"$logfile" 2>&1 & echo $! >"$pf"); sleep 1; local pid; pid="$(cat "$pf" 2>/dev/null || true)"; if [[ -z "$pid" ]] || ! kill -0 "$pid" 2>/dev/null; then echo "ERROR: $name failed; inspect $logfile" >&2; return 1; fi; echo "$name started (PID $pid)"; }
+process_command(){ ps -p "$1" -o command= 2>/dev/null | sed 's/^[[:space:]]*//' || true; }
+process_cwd(){ command -v lsof >/dev/null 2>&1 && lsof -a -p "$1" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -1 || true; }
+service_cwd(){ case "$1" in api) echo "$ROOT_DIR";; hospital) echo "$ROOT_DIR/frontend";; platform) echo "$ROOT_DIR/platform-admin";; patient) echo "$ROOT_DIR/patient-portal";; queue|reverb|scheduler|redis) echo "$ROOT_DIR";; esac; }
+pid_matches_service(){
+  local name="$1" pid="$2" command cwd expected
+  [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  command="$(process_command "$pid")"; cwd="$(process_cwd "$pid")"; expected="$(service_cwd "$name")"
+  [[ -n "$command" ]] || return 1
+  case "$name" in
+    api) [[ "$command" == *"php -S 127.0.0.1:${API_PORT}"* && "$command" == *"backend/public"* && "$cwd" == "$expected" ]] ;;
+    hospital) [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* ]] && [[ "$cwd" == "$expected" ]] ;;
+    platform) [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* ]] && [[ "$cwd" == "$expected" ]] ;;
+    patient) [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* ]] && [[ "$cwd" == "$expected" ]] ;;
+    queue) [[ "$command" == *"artisan queue:work"* && "$cwd" == "$expected" ]] ;;
+    reverb) [[ "$command" == *"artisan reverb:start"* && "$cwd" == "$expected" ]] ;;
+    scheduler) [[ "$command" == *"artisan schedule:work"* && "$cwd" == "$expected" ]] ;;
+    redis) [[ "$command" == *"redis-server"* && "$command" == *"--port ${REDIS_PORT}"* ]] ;;
+    *) return 1 ;;
+  esac
+}
+service_port(){ case "$1" in api) echo "$API_PORT";; hospital) echo "$HOSPITAL_PORT";; platform) echo "$PLATFORM_PORT";; patient) echo "$PATIENT_PORT";; reverb) echo "${REVERB_PORT:-8080}";; redis) echo "$REDIS_PORT";; *) echo '';; esac; }
+pid_file_pid(){ local pf; pf="$(pid_file "$1")"; [[ -f "$pf" ]] && tr -d '[:space:]' <"$pf" || true; }
+managed_pid(){ local name="$1" pid; pid="$(pid_file_pid "$name")"; if pid_matches_service "$name" "$pid"; then echo "$pid"; return 0; fi; return 1; }
+adopt_port_process(){
+  local name="$1" port="$2" owner
+  [[ -n "$port" ]] || return 1
+  owner="$(port_owner "$port")"
+  if [[ -n "$owner" ]] && pid_matches_service "$name" "$owner"; then
+    echo "$owner" >"$(pid_file "$name")"
+    echo "Adopted existing MEDICORE $name process (PID $owner) on port $port."
+    return 0
+  fi
+  return 1
+}
+require_free_port(){
+  local name="$1" port="$2" owner
+  owner="$(port_owner "$port")"
+  [[ -z "$owner" ]] && return 0
+  if pid_matches_service "$name" "$owner"; then
+    echo "$name port $port is already owned by MEDICORE PID $owner; reusing it."
+    return 0
+  fi
+  echo "ERROR: $name port $port is occupied by an unrelated process (PID $owner). Change the MEDICORE_*_PORT value; it was not terminated." >&2
+  return 1
+}
+stop_managed_service(){
+  local name="$1" pid pf
+  pf="$(pid_file "$name")"; pid="$(pid_file_pid "$name")"
+  if [[ -z "$pid" ]]; then rm -f "$pf"; return 0; fi
+  if pid_matches_service "$name" "$pid"; then
+    kill "$pid" 2>/dev/null || true
+    echo "Stopped MEDICORE $name (PID $pid)"
+  elif kill -0 "$pid" 2>/dev/null; then
+    echo "Refused to stop PID $pid for $name: ownership check failed; PID file removed." >&2
+  else
+    echo "Removed stale MEDICORE $name PID file"
+  fi
+  rm -f "$pf"
+}
+MEDICORE_START_RESULT=''
+start_managed(){
+  local name="$1" cwd="$2" logfile="$3"; shift 3; local pf pid
+  pf="$(pid_file "$name")"; pid="$(pid_file_pid "$name")"
+  if pid_matches_service "$name" "$pid"; then echo "$name already running (PID $pid)"; MEDICORE_START_RESULT='reused'; return 0; fi
+  if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then echo "ERROR: $name PID file points to an unrelated process (PID $pid); refusing to stop it." >&2; return 1; fi
+  if adopt_port_process "$name" "$(service_port "$name")"; then MEDICORE_START_RESULT='reused'; return 0; fi
+  rm -f "$pf"
+  (cd "$cwd" && nohup "$@" >>"$logfile" 2>&1 & echo $! >"$pf")
+  sleep 1; pid="$(pid_file_pid "$name")"
+  if [[ -z "$pid" ]] || ! pid_matches_service "$name" "$pid"; then echo "ERROR: $name failed ownership verification; inspect $logfile" >&2; rm -f "$pf"; return 1; fi
+  echo "$name started (PID $pid)"; MEDICORE_START_RESULT='started'
+}

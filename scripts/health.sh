@@ -6,6 +6,7 @@ load_env
 failed=0
 check_url(){ local label="$1" url="$2"; if curl -fsS --max-time 5 "$url" >/dev/null; then echo "PASS $label"; else echo "FAIL $label ($url)"; failed=1; fi; }
 check_url api "http://127.0.0.1:${API_PORT}/api/v1/health"
+check_url backend_ready "http://127.0.0.1:${API_PORT}/api/v1/ready"
 check_url hospital "http://127.0.0.1:${HOSPITAL_PORT}"
 if command -v pg_isready >/dev/null 2>&1; then pg_isready -h "$DB_HOST" -p "$DB_PORT" >/dev/null 2>&1 && echo "PASS postgres" || { echo "FAIL postgres $DB_HOST:$DB_PORT"; failed=1; }; else echo "BLOCKED postgres: pg_isready unavailable"; failed=1; fi
 if command -v redis-cli >/dev/null 2>&1; then redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" ping 2>/dev/null | grep -q PONG && echo "PASS redis" || { echo "FAIL redis $REDIS_HOST:$REDIS_PORT"; failed=1; }; else echo "BLOCKED redis: redis-cli unavailable"; failed=1; fi
