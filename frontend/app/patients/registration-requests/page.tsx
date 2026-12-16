@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Requests(){return <ResourcePage title="Registration requests" description="Review patient portal registration submissions without exposing possible matches." resource="registration request" createHref="/patients/registration-requests"/>}

@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Corrections(){return <ResourcePage title="Correction requests" description="Identity-critical corrections require supporting evidence and an authorized reviewer." resource="correction request" createHref="/patients/correction-requests"/>}

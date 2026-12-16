@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Merges(){return <ResourcePage title="Patient merges" description="Governed merge requests preserve provenance and require separate approval." resource="merge request" createHref="/patients/merges"/>}

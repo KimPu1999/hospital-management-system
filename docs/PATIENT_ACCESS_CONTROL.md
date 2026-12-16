@@ -1,4 +1,4 @@
 # Patient access control
 
-Phase 03 does not expose clinical patient resources. Future patient/guardian access must require verified relationships, consent-aware authorization, and resource-level policies; a patient identifier alone is never sufficient.
+Patient access must combine tenant, hospital, branch, role, resource permission, care relationship, guardian/consent scope, and emergency governance. Frontend hiding is not authorization.
 

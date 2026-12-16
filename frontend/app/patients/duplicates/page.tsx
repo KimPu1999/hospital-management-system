@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Duplicates(){return <ResourcePage title="Duplicate review" description="Potential matches require authorized manual review; similar records are never merged automatically." resource="duplicate candidate" createHref="/patients/duplicates"/>}

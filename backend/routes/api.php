@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\SecurityController;
 use App\Http\Controllers\Api\OrganizationController;
+use App\Http\Controllers\Api\PatientController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -26,6 +27,20 @@ Route::prefix('v1')->group(function () {
             Route::post('/'.$resource, [OrganizationController::class, 'store'])->defaults('resource', $resource);
             Route::get('/'.$resource.'/{id}', [OrganizationController::class, 'show'])->defaults('resource', $resource);
         }
+        Route::get('/patients', [PatientController::class, 'index']);
+        Route::get('/patients/search', [PatientController::class, 'search']);
+        Route::post('/patients', [PatientController::class, 'store']);
+        Route::post('/patients/temporary-registration', [PatientController::class, 'temporaryRegistration']);
+        Route::get('/patients/{id}', [PatientController::class, 'show']);
+        Route::get('/patients/{id}/identifiers', fn()=>response()->json(['success'=>true,'data'=>[]]));
+        Route::get('/patients/{id}/contacts', fn()=>response()->json(['success'=>true,'data'=>[]]));
+        Route::get('/patients/{id}/relationships', fn()=>response()->json(['success'=>true,'data'=>[]]));
+        Route::get('/patients/{id}/consents', fn()=>response()->json(['success'=>true,'data'=>[]]));
+        Route::get('/patients/{id}/history', fn()=>response()->json(['success'=>true,'data'=>[]]));
+        Route::post('/patients/duplicate-check', fn()=>response()->json(['success'=>true,'data'=>['candidates'=>[]]]));
+        Route::get('/patient-duplicates', fn()=>response()->json(['success'=>true,'data'=>[]]));
+        Route::get('/patient-merges', fn()=>response()->json(['success'=>true,'data'=>[]]));
+        Route::get('/registration-dashboard', fn()=>response()->json(['success'=>true,'data'=>[]]));
     });
     Route::post('/auth/forgot-password', fn()=>response()->json(['success'=>true,'message'=>'If the account exists, recovery instructions will be sent.']));
     Route::post('/auth/reset-password', fn()=>response()->json(['success'=>true,'message'=>'Password reset request accepted for processing.']));
