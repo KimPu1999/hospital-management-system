@@ -21,22 +21,40 @@ log_file(){ echo "$LOG_DIR/$1.log"; }
 port_owner(){ command -v lsof >/dev/null 2>&1 && lsof -nP -iTCP:"$1" -sTCP:LISTEN -t 2>/dev/null | head -1 || true; }
 process_command(){ ps -p "$1" -o command= 2>/dev/null | sed 's/^[[:space:]]*//' || true; }
 process_cwd(){ command -v lsof >/dev/null 2>&1 && lsof -a -p "$1" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -1 || true; }
+process_executable(){ command -v lsof >/dev/null 2>&1 && lsof -a -p "$1" -d txt -Fn 2>/dev/null | sed -n 's/^n//p' | head -1 || true; }
+process_listening_socket(){ command -v lsof >/dev/null 2>&1 && lsof -a -p "$1" -iTCP -sTCP:LISTEN -Fn 2>/dev/null | sed -n 's/^n//p' | head -1 || true; }
 service_cwd(){ case "$1" in api) echo "$ROOT_DIR";; hospital) echo "$ROOT_DIR/frontend";; platform) echo "$ROOT_DIR/platform-admin";; patient) echo "$ROOT_DIR/patient-portal";; queue|reverb|scheduler|redis) echo "$ROOT_DIR";; esac; }
 pid_matches_service(){
-  local name="$1" pid="$2" command cwd expected
+  local name="$1" pid="$2" command cwd executable expected port
   [[ "$pid" =~ ^[0-9]+$ ]] || return 1
-  kill -0 "$pid" 2>/dev/null || return 1
-  command="$(process_command "$pid")"; cwd="$(process_cwd "$pid")"; expected="$(service_cwd "$name")"
-  [[ -n "$command" ]] || return 1
+  port="$(service_port "$name")"
+  if ! kill -0 "$pid" 2>/dev/null; then
+    [[ -n "$port" && "$(port_owner "$port")" == "$pid" ]] || return 1
+  fi
+  command="$(process_command "$pid")"; cwd="$(process_cwd "$pid")"; executable="$(process_executable "$pid")"; expected="$(service_cwd "$name")"; port="$(service_port "$name")"
   case "$name" in
-    api) [[ "$command" == *"php -S 127.0.0.1:${API_PORT}"* && "$command" == *"backend/public"* && "$cwd" == "$expected" ]] ;;
-    hospital) [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* ]] && [[ "$cwd" == "$expected" ]] ;;
-    platform) [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* ]] && [[ "$cwd" == "$expected" ]] ;;
-    patient) [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* ]] && [[ "$cwd" == "$expected" ]] ;;
+    api) { [[ -n "$command" ]] && [[ "$command" == *"php -S 127.0.0.1:${API_PORT}"* && "$command" == *"backend/public"* && "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */php* && "$cwd" == "$expected" && "$(port_owner "$port")" == "$pid" ]]; } ;;
+    hospital) { [[ -n "$command" ]] && [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* ]] && [[ "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */node* && "$cwd" == "$expected" && "$(port_owner "$port")" == "$pid" ]]; } ;;
+    platform) { [[ -n "$command" ]] && [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* ]] && [[ "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */node* && "$cwd" == "$expected" && "$(port_owner "$port")" == "$pid" ]]; } ;;
+    patient) { [[ -n "$command" ]] && [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* ]] && [[ "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */node* && "$cwd" == "$expected" && "$(port_owner "$port")" == "$pid" ]]; } ;;
     queue) [[ "$command" == *"artisan queue:work"* && "$cwd" == "$expected" ]] ;;
     reverb) [[ "$command" == *"artisan reverb:start"* && "$cwd" == "$expected" ]] ;;
     scheduler) [[ "$command" == *"artisan schedule:work"* && "$cwd" == "$expected" ]] ;;
-    redis) [[ "$command" == *"redis-server"* && "$command" == *"--port ${REDIS_PORT}"* ]] ;;
+    redis) { [[ "$command" == *"redis-server"* && "$command" == *"--port ${REDIS_PORT}"* ]]; } || { [[ -z "$command" && "$executable" == */redis-server && "$(port_owner "$port")" == "$pid" ]]; } ;;
+    *) return 1 ;;
+  esac
+}
+pid_matches_any_medicore_service(){
+  local name="$1" pid="$2" command cwd executable socket expected
+  [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+  command="$(process_command "$pid")"; cwd="$(process_cwd "$pid")"; executable="$(process_executable "$pid")"; socket="$(process_listening_socket "$pid")"; expected="$(service_cwd "$name")"
+  case "$name" in
+    api) { [[ "$command" == *"php -S 127.0.0.1:"* && "$command" == *"backend/public"* && "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */php* && "$cwd" == "$expected" && -n "$socket" ]]; } ;;
+    hospital|platform|patient) { [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* ]] && [[ "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */node* && "$cwd" == "$expected" && -n "$socket" ]]; } ;;
+    queue) [[ "$command" == *"artisan queue:work"* && "$cwd" == "$expected" ]] ;;
+    reverb) [[ "$command" == *"artisan reverb:start"* && "$cwd" == "$expected" ]] ;;
+    scheduler) [[ "$command" == *"artisan schedule:work"* && "$cwd" == "$expected" ]] ;;
+    redis) [[ "$command" == *"redis-server"* || "$executable" == */redis-server ]] && [[ -n "$socket" ]] ;;
     *) return 1 ;;
   esac
 }
@@ -84,7 +102,14 @@ start_managed(){
   local name="$1" cwd="$2" logfile="$3"; shift 3; local pf pid
   pf="$(pid_file "$name")"; pid="$(pid_file_pid "$name")"
   if pid_matches_service "$name" "$pid"; then echo "$name already running (PID $pid)"; MEDICORE_START_RESULT='reused'; return 0; fi
-  if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then echo "ERROR: $name PID file points to an unrelated process (PID $pid); refusing to stop it." >&2; return 1; fi
+  if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+    if pid_matches_any_medicore_service "$name" "$pid"; then
+      echo "Removing stale MEDICORE $name PID file for a process using a different configuration; leaving PID $pid running." >&2
+      rm -f "$pf"
+    else
+      echo "ERROR: $name PID file points to an unrelated process (PID $pid); refusing to stop it." >&2; return 1
+    fi
+  fi
   if adopt_port_process "$name" "$(service_port "$name")"; then MEDICORE_START_RESULT='reused'; return 0; fi
   rm -f "$pf"
   (cd "$cwd" && nohup "$@" >>"$logfile" 2>&1 & echo $! >"$pf")

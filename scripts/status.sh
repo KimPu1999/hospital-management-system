@@ -14,7 +14,12 @@ for name in redis api hospital platform patient queue reverb scheduler; do
   else
     port="$(service_port "$name")"
     if [[ -n "$port" ]] && owner="$(port_owner "$port")" && [[ -n "$owner" ]]; then
-      echo "BLOCKED $name port $port is occupied by PID $owner (not verified as MEDICORE)"
+      if pid_matches_service "$name" "$owner"; then
+        echo "$owner" >"$pf"
+        echo "UP   $name PID $owner port $port (adopted verified MEDICORE process)"
+      else
+        echo "BLOCKED $name port $port is occupied by PID $owner (not verified as MEDICORE)"
+      fi
     else
       echo "DOWN $name"
     fi
