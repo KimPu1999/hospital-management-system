@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\InteroperabilityController;
 use App\Http\Controllers\Api\ReliabilityController;
 use App\Http\Controllers\Api\ProductionController;
+use App\Http\Controllers\Api\StoredFileController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -51,6 +52,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/auth/mfa/status', [AuthController::class, 'mfaStatus']);
         Route::get('/auth/sessions', [AuthController::class, 'sessions']);
         Route::post('/auth/change-password', [AuthController::class, 'changePassword']);
+        Route::post('/files', [StoredFileController::class, 'store']);
+        Route::get('/files/{id}/download', [StoredFileController::class, 'download'])->whereUuid('id');
+        Route::get('/files/{id}/preview', [StoredFileController::class, 'preview'])->whereUuid('id');
         Route::get('/security/overview', [SecurityController::class, 'overview']);
         Route::get('/security/events', [SecurityController::class, 'events']);
         Route::get('/security/policies', [SecurityController::class, 'policies']);

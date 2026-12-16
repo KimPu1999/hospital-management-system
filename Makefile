@@ -1,4 +1,4 @@
-.PHONY: setup dev stop restart status health logs test lint build docs redis-start redis-stop redis-status redis-logs
+.PHONY: setup dev stop restart status health logs test lint build docs redis-start redis-stop redis-status redis-logs minio-start minio-stop minio-status minio-logs minio-health
 
 setup:
 	@bash scripts/setup.sh
@@ -43,3 +43,18 @@ redis-status:
 
 redis-logs:
 	@bash scripts/redis.sh logs
+
+minio-start:
+	@bash scripts/minio.sh start
+
+minio-stop:
+	@bash scripts/minio.sh stop
+
+minio-status:
+	@bash scripts/minio.sh status
+
+minio-logs:
+	@bash scripts/minio.sh logs
+
+minio-health:
+	@bash scripts/minio.sh health
