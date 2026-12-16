@@ -9,5 +9,6 @@ build/
 .dart_tool/
 **/web-build/
 *.log
+.medicore-dev/
 .DS_Store
 

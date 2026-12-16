@@ -1,29 +1,33 @@
-.PHONY: setup dev up down migrate seed test lint build health logs queue docs
+.PHONY: setup dev stop restart status health logs test lint build docs
+
 setup:
-\tcp -n .env.example .env 2>/dev/null || true
-\tcomposer install --no-interaction
-\tcd frontend && npm install
-up:
-\tdocker compose up -d
-down:
-\tdocker compose down
+	@bash scripts/setup.sh
+
 dev:
-\t@echo "Run: php -S 127.0.0.1:8000 -t backend/public; cd frontend && npm run dev"
-migrate:
-\tpsql "$${DATABASE_URL:-postgresql://medicore:medicore@127.0.0.1:5433/medicore_hms}" -f backend/database/migrations/0001_phase01_schema.sql
-seed:
-\t@echo "Seed accounts are environment-driven; no production credentials are committed."
-test:
-\tcomposer test
-lint:
-\tcomposer lint
-build:
-\tcd frontend && npm run build
+	@bash scripts/dev.sh
+
+stop:
+	@bash scripts/stop.sh
+
+restart: stop dev
+
+status:
+	@bash scripts/status.sh
+
 health:
-\tcurl -fsS http://127.0.0.1:8000/api/v1/health
+	@bash scripts/health.sh
+
 logs:
-\tdocker compose logs -f
-queue:
-\t@echo "Laravel queue worker: php artisan queue:work --tries=3"
+	@bash scripts/logs.sh $(SERVICE)
+
+test:
+	@bash scripts/test.sh
+
+lint:
+	@find backend/app backend/routes -name '*.php' -print0 | xargs -0 -n1 php -l
+
+build:
+	@cd frontend && npm run build
+
 docs:
-\t@echo "Documentation is in docs/"
+	@echo "Documentation is in docs/"
