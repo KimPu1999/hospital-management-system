@@ -1,0 +1,38 @@
+import 'dart:convert';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+import 'models.dart';
+
+class MedicoreApiClient {
+  MedicoreApiClient({required this.storage, required this.tokenKey, String? baseUrl}) : baseUrl = (baseUrl ?? const String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:8000/api/v1')).replaceFirst(RegExp(r'/+$'), '');
+  final FlutterSecureStorage storage;
+  final String tokenKey;
+  final String baseUrl;
+
+  Future<Map<String, dynamic>> request(String path, {String method = 'GET', Map<String, dynamic>? body, String? idempotencyKey}) async {
+    final headers = <String, String>{'Accept': 'application/json', 'Content-Type': 'application/json', 'X-Request-ID': DateTime.now().microsecondsSinceEpoch.toString()};
+    final token = await storage.read(key: tokenKey);
+    if (token != null && token.isNotEmpty) headers['Authorization'] = 'Bearer $token';
+    final tenant = await storage.read(key: 'medicore_tenant_id');
+    final hospital = await storage.read(key: 'medicore_hospital_id');
+    final branch = await storage.read(key: 'medicore_branch_id');
+    if (tenant != null) headers['X-Tenant-ID'] = tenant;
+    if (hospital != null) headers['X-Hospital-ID'] = hospital;
+    if (branch != null) headers['X-Branch-ID'] = branch;
+    if (idempotencyKey != null) headers['Idempotency-Key'] = idempotencyKey;
+    final request = http.Request(method, Uri.parse('$baseUrl${path.startsWith('/') ? path : '/$path}'))..headers.addAll(headers);
+    if (body != null) request.body = jsonEncode(body);
+    final response = await http.Client().send(request).timeout(const Duration(seconds: 15));
+    final text = await response.stream.bytesToString();
+    final decoded = text.isEmpty ? <String, dynamic>{} : jsonDecode(text) as Map<String, dynamic>;
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(decoded['message']?.toString() ?? 'Request failed (${response.statusCode})', response.statusCode, code: decoded['code']?.toString());
+    }
+    return decoded;
+  }
+
+  Future<Map<String, dynamic>> login(String email, String password) => request('/auth/login', method: 'POST', body: {'email': email, 'password': password});
+  Future<Map<String, dynamic>> me() => request('/auth/me');
+  Future<void> setContext({required String tenantId, String? hospitalId, String? branchId}) async { await storage.write(key: 'medicore_tenant_id', value: tenantId); if (hospitalId == null) { await storage.delete(key: 'medicore_hospital_id'); } else { await storage.write(key: 'medicore_hospital_id', value: hospitalId); } if (branchId == null) { await storage.delete(key: 'medicore_branch_id'); } else { await storage.write(key: 'medicore_branch_id', value: branchId); } }
+  Future<void> logout() async { try { await request('/auth/logout', method: 'POST'); } finally { await storage.delete(key: tokenKey); } }
+}

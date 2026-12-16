@@ -1,0 +1,17 @@
+name: medicore_patient
+description: MEDICORE Patient mobile application.
+publish_to: none
+version: 0.1.0
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+  flutter: '>=3.19.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  medicore_core:
+    path: ../packages/medicore_core
+  flutter_localizations:
+    sdk: flutter
+flutter:
+  uses-material-design: true
+

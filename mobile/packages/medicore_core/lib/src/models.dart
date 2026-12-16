@@ -1,0 +1,16 @@
+class MobileAppConfig {
+  const MobileAppConfig({required this.title, required this.role, required this.dashboardPath, required this.tokenKey});
+  final String title;
+  final String role;
+  final String dashboardPath;
+  final String tokenKey;
+}
+
+class ApiException implements Exception {
+  const ApiException(this.message, this.statusCode, {this.code});
+  final String message;
+  final int statusCode;
+  final String? code;
+  @override
+  String toString() => message;
+}
