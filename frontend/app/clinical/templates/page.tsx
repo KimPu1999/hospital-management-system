@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Templates(){return <ResourcePage title="Clinical templates" description="Versioned templates require clinical governance and never prefill normal findings." resource="template"/>}

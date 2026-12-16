@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Encounters(){return <ResourcePage title="OPD encounters" description="Tenant and hospital-scoped encounter list with lifecycle-aware actions." resource="encounter" createHref="/opd/register"/>}

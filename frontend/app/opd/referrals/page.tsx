@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Referrals(){return <ResourcePage title="Clinical referrals" description="Authorized referral handoffs with protected clinical summaries." resource="referral"/>}

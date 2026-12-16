@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Pending(){return <ResourcePage title="Pending results" description="Pending downstream results require an assigned responsible reviewer." resource="result review"/>}

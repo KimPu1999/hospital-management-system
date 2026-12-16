@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Catalog(){return <ResourcePage title="Diagnosis catalog" description="Versioned terminology foundation; no invented codes or automatic mappings." resource="diagnosis code"/>}

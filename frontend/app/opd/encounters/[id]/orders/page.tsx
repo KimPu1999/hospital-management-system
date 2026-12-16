@@ -1,0 +1,1 @@
+import ClinicalWorkspace from '../../../../../components/ClinicalWorkspace';export default function Orders(){return <ClinicalWorkspace title="Clinical orders" section="Investigation and prescription drafts"/>}

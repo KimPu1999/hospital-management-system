@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Reports(){return <ResourcePage title="OPD reports" description="Authorized administrative encounter metrics with explicit denominators and date ranges." resource="report"/>}

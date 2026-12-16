@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function FollowUps(){return <ResourcePage title="Follow-ups" description="Clinician-authored follow-up recommendations linked to appointment availability." resource="follow-up"/>}

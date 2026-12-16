@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Signatures(){return <ResourcePage title="Pending signatures" description="Unsigned drafts are not released as clinical records." resource="signature"/>}

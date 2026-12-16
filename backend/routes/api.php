@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\SecurityController;
 use App\Http\Controllers\Api\OrganizationController;
 use App\Http\Controllers\Api\PatientController;
 use App\Http\Controllers\Api\SchedulingController;
+use App\Http\Controllers\Api\ClinicalController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -52,6 +53,21 @@ Route::prefix('v1')->group(function () {
         Route::get('/public/appointment-availability', fn()=>response()->json(['success'=>true,'data'=>['slots'=>[]]]));
         Route::get('/queues/{id}/entries', fn()=>response()->json(['success'=>true,'data'=>[]]));
         Route::post('/queues/{id}/call-next', fn()=>response()->json(['success'=>false,'message'=>'Queue engine requires the configured scheduling service.','code'=>'SCHEDULING_SERVICE_NOT_CONFIGURED'],503));
+        Route::get('/encounters', [ClinicalController::class, 'index'])->defaults('resource','encounters');
+        Route::post('/encounters', [ClinicalController::class, 'store'])->defaults('resource','encounters');
+        Route::get('/encounters/{id}', [ClinicalController::class, 'show']);
+        foreach (['nursing-assessments','vital-signs','observations','chief-complaints','present-illness','physical-examinations','clinical-assessments','diagnoses','clinical-notes','orders','treatment-plans','referrals','follow-ups','documents','clinical-orders','clinical-access-events'] as $resource) {
+            Route::get('/encounters/{id}/'.$resource, [ClinicalController::class, 'nestedIndex'])->defaults('resource', $resource);
+            Route::post('/encounters/{id}/'.$resource, [ClinicalController::class, 'nestedStore'])->defaults('resource', $resource);
+        }
+        Route::get('/diagnosis-catalog', [ClinicalController::class, 'index'])->defaults('resource','diagnosis-catalog');
+        Route::get('/diagnosis-catalog/search', [ClinicalController::class, 'index'])->defaults('resource','diagnosis-catalog');
+        Route::get('/patient-portal/encounters', [ClinicalController::class, 'index'])->defaults('resource','patient-portal-encounters');
+        foreach (['verify-identity','assign','start-assessment','ready-for-consultation','start-consultation','await-results','request-review','close','reopen','cancel','entered-in-error'] as $action) {
+            Route::post('/encounters/{id}/'.$action, [ClinicalController::class, 'transition'])->defaults('resource','encounter')->defaults('action',$action);
+        }
+        Route::post('/clinical-notes/{id}/sign', [ClinicalController::class, 'transition'])->defaults('resource','clinical-note')->defaults('action','sign');
+        Route::post('/clinical-notes/{id}/amend', [ClinicalController::class, 'transition'])->defaults('resource','clinical-note')->defaults('action','amend');
     });
     Route::post('/auth/forgot-password', fn()=>response()->json(['success'=>true,'message'=>'If the account exists, recovery instructions will be sent.']));
     Route::post('/auth/reset-password', fn()=>response()->json(['success'=>true,'message'=>'Password reset request accepted for processing.']));
