@@ -86,5 +86,9 @@ npm run build
 
 Phase 16 remains **PARTIAL/BLOCKED** until Laravel, PostgreSQL, Redis, browser automation and Flutter tooling are available for the remaining runtime, performance, accessibility and device checks. See [docs/recovery/STEP_16_FINAL_IMPLEMENTATION_REPORT.md](docs/recovery/STEP_16_FINAL_IMPLEMENTATION_REPORT.md).
 
+## Final Recovery Phase 17 status
+
+The final audit verifies all three web production builds and typechecks, hospital frontend unit tests, backend PHP syntax, route/source inventories, and safe startup/UI fixes. The full system remains **NO-GO for production** until Laravel Composer dependencies, PostgreSQL on `5433`, Redis, private storage, browser/mobile verification, isolated backup restore, and independent clinical/security/financial approvals are complete. See [docs/recovery/STEP_17_MASTER_FINAL_AUDIT_REPORT.md](docs/recovery/STEP_17_MASTER_FINAL_AUDIT_REPORT.md) and [docs/recovery/MEDICORE_FINAL_PROJECT_HANDOVER.md](docs/recovery/MEDICORE_FINAL_PROJECT_HANDOVER.md).
+
 See [docs/PHASE_01_IMPLEMENTATION_REPORT.md](docs/PHASE_01_IMPLEMENTATION_REPORT.md).
 

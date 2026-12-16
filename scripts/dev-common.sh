@@ -92,8 +92,19 @@ require_free_port(){
   return 1
 }
 stop_managed_service(){
-  local name="$1" pid pf
+  local name="$1" pid pf port owner
   pf="$(pid_file "$name")"; pid="$(pid_file_pid "$name")"
+  # Older/dev processes may predate PID-file creation. Adopt only when the
+  # configured service port and full ownership checks identify this service.
+  if [[ -z "$pid" ]]; then
+    port="$(service_port "$name")"
+    owner="$(port_owner "$port")"
+    if [[ -n "$owner" ]] && pid_matches_service "$name" "$owner"; then
+      pid="$owner"
+      echo "$pid" >"$pf"
+      echo "Adopted verified MEDICORE $name process (PID $pid) for shutdown."
+    fi
+  fi
   if [[ -z "$pid" ]]; then rm -f "$pf"; return 0; fi
   if pid_matches_service "$name" "$pid"; then
     kill "$pid" 2>/dev/null || true
