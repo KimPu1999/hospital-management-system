@@ -26,16 +26,28 @@ async function ensureCsrf(): Promise<void> {
   if (!response.ok) throw new ApiError('Unable to initialize secure session', response.status, 'CSRF_UNAVAILABLE');
 }
 
+function accessToken(): string | undefined {
+  if (typeof window === 'undefined') return undefined;
+  return window.localStorage.getItem('medicore_patient_access_token') ?? undefined;
+}
+
+export function clearAccessToken(): void {
+  if (typeof window !== 'undefined') window.localStorage.removeItem('medicore_patient_access_token');
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = (init.method ?? 'GET').toUpperCase();
   const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(method);
-  if (isMutation) await ensureCsrf();
-
   const headers = new Headers(init.headers);
+  const csrfExempt = headers.get('X-CSRF-Exempt') === '1';
+  headers.delete('X-CSRF-Exempt');
+  if (isMutation && !csrfExempt) await ensureCsrf();
   headers.set('Accept', 'application/json');
   if (!(init.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const token = csrfToken();
   if (token && isMutation) headers.set('X-XSRF-TOKEN', token);
+  const bearer = accessToken();
+  if (bearer) headers.set('Authorization', `Bearer ${bearer}`);
   headers.set('X-Request-ID', globalThis.crypto?.randomUUID?.() ?? `medicore-${Date.now()}`);
 
   const controller = new AbortController();
