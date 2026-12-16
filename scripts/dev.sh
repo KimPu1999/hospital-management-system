@@ -21,6 +21,8 @@ cleanup_partial_start(){
 }
 trap cleanup_partial_start ERR
 [[ -f "$ROOT_DIR/backend/public/index.php" ]] || { echo "ERROR: backend/public/index.php is missing." >&2; exit 1; }
+[[ -f "$ROOT_DIR/backend/artisan" ]] || { echo "ERROR: backend/artisan is missing; Laravel API cannot start." >&2; exit 1; }
+[[ -f "$ROOT_DIR/backend/vendor/autoload.php" ]] || { echo "ERROR: backend/vendor/autoload.php is missing; install Composer dependencies before make dev." >&2; exit 1; }
 for app in frontend platform-admin patient-portal; do
   [[ -x "$ROOT_DIR/$app/node_modules/.bin/next" ]] || { echo "ERROR: $app dependencies are missing. Run make setup first." >&2; exit 1; }
 done
@@ -43,18 +45,12 @@ if [[ "${MEDICORE_START_REDIS:-false}" == 'true' ]]; then
   require_free_port redis "$REDIS_PORT" || exit 1
   start_and_track redis redis "$ROOT_DIR" "$(log_file redis)" redis-server --bind 127.0.0.1 --port "$REDIS_PORT" --save '' --appendonly no
 fi
-start_and_track api api "$ROOT_DIR" "$(log_file api)" php -S "127.0.0.1:${API_PORT}" -t backend/public
+start_and_track api api "$ROOT_DIR" "$(log_file api)" php backend/artisan serve --host=127.0.0.1 --port="$API_PORT"
 start_and_track hospital hospital "$ROOT_DIR/frontend" "$(log_file hospital)" npm run dev -- --hostname 127.0.0.1 -p "$HOSPITAL_PORT"
 start_and_track platform platform "$ROOT_DIR/platform-admin" "$(log_file platform)" npm run dev -- --hostname 127.0.0.1 -p "$PLATFORM_PORT"
 start_and_track patient patient "$ROOT_DIR/patient-portal" "$(log_file patient)" npm run dev -- --hostname 127.0.0.1 -p "$PATIENT_PORT"
-if [[ -f "$ROOT_DIR/artisan" ]]; then
-  require_free_port reverb "${REVERB_PORT:-8080}" || exit 1
-  start_and_track queue queue "$ROOT_DIR" "$(log_file queue)" php artisan queue:work --tries=3
-  start_and_track reverb reverb "$ROOT_DIR" "$(log_file reverb)" php artisan reverb:start --host=127.0.0.1 --port="${REVERB_PORT:-8080}"
-  start_and_track scheduler scheduler "$ROOT_DIR" "$(log_file scheduler)" php artisan schedule:work
-else
-  for name in queue reverb scheduler; do
-    echo "UNAVAILABLE: $name not started because Laravel artisan is missing." | tee "$(log_file "$name")"
-  done
-fi
+require_free_port reverb "${REVERB_PORT:-8080}" || exit 1
+start_and_track queue queue "$ROOT_DIR" "$(log_file queue)" php backend/artisan queue:work --tries=3
+start_and_track reverb reverb "$ROOT_DIR" "$(log_file reverb)" php backend/artisan reverb:start --host=127.0.0.1 --port="${REVERB_PORT:-8080}"
+start_and_track scheduler scheduler "$ROOT_DIR" "$(log_file scheduler)" php backend/artisan schedule:work
 echo "MEDICORE development services started. Run make status and make health."

@@ -1,7 +1,69 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:8000/api/v1';
-export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, { ...init, credentials: 'include', headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) } });
-  const body = await response.json().catch(() => null) as { message?: string } | null;
-  if (!response.ok) throw new Error(body?.message ?? `Request failed (${response.status})`);
-  return body as T;
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:8000/api/v1').replace(/\/+$/, '');
+export const BACKEND_ORIGIN = (process.env.NEXT_PUBLIC_BACKEND_URL ?? API_URL.replace(/\/api\/v1$/, '')).replace(/\/+$/, '');
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly code?: string,
+    public readonly details?: unknown,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+function csrfToken(): string | undefined {
+  if (typeof document === 'undefined') return undefined;
+  const value = document.cookie.split('; ').find((entry) => entry.startsWith('XSRF-TOKEN='));
+  return value ? decodeURIComponent(value.slice('XSRF-TOKEN='.length)) : undefined;
+}
+async function ensureCsrf(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  const response = await fetch(`${BACKEND_ORIGIN}/sanctum/csrf-cookie`, {
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+  });
+  if (!response.ok) throw new ApiError('Unable to initialize secure session', response.status, 'CSRF_UNAVAILABLE');
+}
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const method = (init.method ?? 'GET').toUpperCase();
+  const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(method);
+  if (isMutation) await ensureCsrf();
+
+  const headers = new Headers(init.headers);
+  headers.set('Accept', 'application/json');
+  if (!(init.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  const token = csrfToken();
+  if (token && isMutation) headers.set('X-XSRF-TOKEN', token);
+  headers.set('X-Request-ID', globalThis.crypto?.randomUUID?.() ?? `medicore-${Date.now()}`);
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  if (init.signal) {
+    if (init.signal.aborted) controller.abort();
+    else init.signal.addEventListener('abort', () => controller.abort(), { once: true });
+  }
+
+  try {
+    const response = await fetch(`${API_URL}${path.startsWith('/') ? path : `/${path}`}`, {
+      ...init,
+      headers,
+      credentials: 'include',
+      signal: controller.signal,
+    });
+    const contentType = response.headers.get('content-type') ?? '';
+    const body: unknown = contentType.includes('application/json') ? await response.json().catch(() => null) : await response.text().catch(() => '');
+    if (!response.ok) {
+      const payload = body as { message?: string; code?: string; errors?: unknown } | null;
+      throw new ApiError(payload?.message || `Request failed (${response.status})`, response.status, payload?.code, payload?.errors);
+    }
+    return body as T;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (error instanceof DOMException && error.name === 'AbortError') throw new ApiError('Request timed out or was cancelled', 408, 'REQUEST_TIMEOUT');
+    throw new ApiError('Backend service is unavailable', 0, 'NETWORK_ERROR');
+  } finally {
+    clearTimeout(timeout);
+  }
 }

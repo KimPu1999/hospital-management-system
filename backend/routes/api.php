@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\SecurityController;
 use App\Http\Controllers\Api\OrganizationController;
 use App\Http\Controllers\Api\PatientController;
 use App\Http\Controllers\Api\AppointmentController;
+use App\Http\Controllers\Api\WorkspaceController;
 use App\Http\Controllers\Api\SchedulingController;
 use App\Http\Controllers\Api\ClinicalController;
 use App\Http\Controllers\Api\EhrController;
@@ -56,6 +57,11 @@ Route::prefix('v1')->group(function () {
         Route::get('/users', fn()=>response()->json(['success'=>true,'data'=>[],'meta'=>['pagination'=>['page'=>1,'per_page'=>25,'total'=>0]]]));
         Route::get('/roles', fn()=>response()->json(['success'=>true,'data'=>[]]));
         Route::get('/permissions', fn()=>response()->json(['success'=>true,'data'=>[]]));
+        Route::get('/workspace/overview', [WorkspaceController::class, 'overview']);
+        Route::get('/workspace/tasks', [WorkspaceController::class, 'tasks']);
+        Route::get('/workspace/schedule', [WorkspaceController::class, 'schedule']);
+        Route::get('/workspace/activity', [WorkspaceController::class, 'activity']);
+        Route::patch('/workspace/tasks/{id}', [WorkspaceController::class, 'updateTask'])->whereUuid('id');
         foreach (['organizations','hospitals','branches','departments','specialties','services','staff-assignments','staff-transfers','operating-hours','holidays','licenses','documents','numbering-sequences'] as $resource) {
             Route::get('/'.$resource, [OrganizationController::class, 'index'])->defaults('resource', $resource);
             Route::post('/'.$resource, [OrganizationController::class, 'store'])->defaults('resource', $resource);

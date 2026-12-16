@@ -2,7 +2,7 @@
 
 | Module | Status | Notes |
 |---|---|---|
-| My Workspace | BLOCKED | No verified user context/task service. |
+| My Workspace | PARTIAL | PostgreSQL-backed overview/tasks/schedule/activity foundation added; auth context runtime unverified. |
 | Patients | PARTIAL | PostgreSQL-backed scoped CRUD foundation added. |
 | Appointments | PARTIAL | PostgreSQL-backed create/list/detail/transitions added. |
 | OPD | BLOCKED | Existing clinical controller is placeholder/boundary. |

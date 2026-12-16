@@ -14,7 +14,7 @@ make setup
 make dev
 ```
 
-The unified native startup manages the hospital web `:3000`, platform admin `:3001`, patient portal `:3002`, API `:8000`, PostgreSQL `:5433`, Redis `:6379` and Reverb target `:8080`. It does not require Docker. The current repository has a Laravel-compatible PHP fallback but no `artisan`, so queue, Reverb and scheduler are reported as unavailable until the Laravel runtime is installed.
+The unified native startup manages the hospital web `:3000`, platform admin `:3001`, patient portal `:3002`, Laravel API `:8000`, PostgreSQL `:5433`, Redis `:6379` and Reverb target `:8080`. It does not require Docker. `make dev` requires the real Laravel runtime (`backend/artisan` and `backend/vendor/autoload.php`); it never substitutes a PHP fallback server.
 
 Useful commands:
 
