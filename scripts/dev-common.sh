@@ -58,7 +58,7 @@ pid_matches_any_medicore_service(){
     *) return 1 ;;
   esac
 }
-service_port(){ case "$1" in api) echo "$API_PORT";; hospital) echo "$HOSPITAL_PORT";; platform) echo "$PLATFORM_PORT";; patient) echo "$PATIENT_PORT";; reverb) echo "${REVERB_PORT:-8080}";; redis) echo "$REDIS_PORT";; *) echo '';; esac; }
+service_port(){ case "$1" in api) echo "$API_PORT";; hospital) echo "$HOSPITAL_PORT";; platform) echo "$PLATFORM_PORT";; patient) echo "$PATIENT_PORT";; reverb) echo "${REVERB_SERVER_PORT:-${REVERB_PORT:-8080}}";; redis) echo "$REDIS_PORT";; *) echo '';; esac; }
 pid_file_pid(){ local pf; pf="$(pid_file "$1")"; [[ -f "$pf" ]] && tr -d '[:space:]' <"$pf" || true; }
 managed_pid(){ local name="$1" pid; pid="$(pid_file_pid "$name")"; if pid_matches_service "$name" "$pid"; then echo "$pid"; return 0; fi; return 1; }
 adopt_port_process(){

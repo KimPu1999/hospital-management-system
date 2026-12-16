@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Events\AppointmentUpdated;
 use App\Models\Appointment;
 use App\Models\Hospital;
 use App\Models\Patient;
@@ -39,13 +40,14 @@ class AppointmentController
         if ($tenantId === null) return $this->contextRequired($request);
         $data = $request->validate(['appointment_reference' => ['required', 'string', 'max:80'], 'patient_id' => ['required', 'uuid'], 'practitioner_id' => ['required', 'uuid'], 'hospital_id' => ['required', 'uuid'], 'branch_id' => ['nullable', 'uuid'], 'starts_at' => ['required', 'date'], 'ends_at' => ['required', 'date', 'after:starts_at'], 'booking_channel' => ['required', 'string', 'max:24'], 'appointment_type' => ['sometimes', 'string', 'max:24'], 'reason' => ['nullable', 'string'], 'idempotency_key' => ['required', 'string', 'max:120']]);
         $this->assertTenantRecords($tenantId, $data);
-        $appointment = DB::transaction(function () use ($tenantId, $data): Appointment {
+        [$appointment, $created] = DB::transaction(function () use ($tenantId, $data): array {
             $existing = Appointment::query()->where('tenant_id', $tenantId)->where('idempotency_key', $data['idempotency_key'])->first();
-            if ($existing) return $existing;
+            if ($existing) return [$existing, false];
             $overlap = Appointment::query()->where('tenant_id', $tenantId)->where('practitioner_id', $data['practitioner_id'])->whereNotIn('status', ['cancelled', 'expired', 'no_show'])->where('starts_at', '<', $data['ends_at'])->where('ends_at', '>', $data['starts_at'])->lockForUpdate()->exists();
             if ($overlap) abort(409, 'Practitioner has an overlapping appointment');
-            return Appointment::create($data + ['tenant_id' => $tenantId]);
+            return [Appointment::create($data + ['tenant_id' => $tenantId]), true];
         });
+        if ($created) event(new AppointmentUpdated($tenantId, (string) $appointment->hospital_id, (string) $appointment->id, 1, 'appointment.created'));
         return response()->json(['success' => true, 'message' => 'Appointment created', 'data' => $appointment, 'meta' => ['request_id' => $request->header('X-Request-ID')]], 201);
     }
 
@@ -73,6 +75,7 @@ class AppointmentController
             return $appointment->fresh();
         });
         if (! $appointment) return $this->notFound($request);
+        event(new AppointmentUpdated($tenantId, (string) $appointment->hospital_id, (string) $appointment->id, (int) ($appointment->updated_at?->timestamp ?? 1), 'appointment.updated'));
         return response()->json(['success' => true, 'message' => 'Appointment status updated', 'data' => $appointment, 'meta' => ['request_id' => $request->header('X-Request-ID')]]);
     }
 
