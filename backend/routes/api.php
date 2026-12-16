@@ -24,6 +24,9 @@ use App\Http\Controllers\Api\HrController;
 use App\Http\Controllers\Api\AssetManagementController;
 use App\Http\Controllers\Api\PatientPortalController;
 use App\Http\Controllers\Api\StaffMobileController;
+use App\Http\Controllers\Api\CommunicationsController;
+use App\Http\Controllers\Api\AnalyticsController;
+use App\Http\Controllers\Api\InteroperabilityController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -34,6 +37,9 @@ Route::prefix('v1')->group(function () {
     }
     foreach (['hospitals','hospitals/{slug}','branches','departments','specialties','services','doctors','doctors/{slug}','appointment-availability','health-education','help-center'] as $resource) {
         Route::get('/public/'.$resource, [PatientPortalController::class, 'publicIndex'])->defaults('resource',$resource);
+    }
+    foreach (['pages/{slug}','navigation','banners','news','announcements','health-education','faq','knowledge-base','sitemap'] as $resource) {
+        Route::get('/public/'.$resource, [CommunicationsController::class, 'publicIndex'])->defaults('resource',$resource);
     }
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
@@ -338,6 +344,48 @@ Route::prefix('v1')->group(function () {
         foreach (['assets/{id}','assets/{id}/history','assets/{id}/tags','biomedical/equipment/{id}','biomedical/equipment/{id}/history','maintenance/work-orders/{id}','maintenance/work-orders/{id}/tasks','fixed-assets/depreciation-runs/{id}','facilities/buildings/{id}/history'] as $resource) {
             Route::get('/'.$resource, [AssetManagementController::class, 'index'])->defaults('resource',$resource);
         }
+        foreach (['notifications','notifications/unread-count','notification-preferences','notification-events','notification-templates','communication/providers','communication/deliveries','communication/schedules','communication/campaigns','clinical-alerts','clinical-escalation-policies','conversations','support/categories','support/teams','support/agents','support/tickets','support/sla-policies','support/analytics','complaints','feedback','reviews','cms/pages','cms/menus','cms/banners','cms/carousels','cms/articles','cms/redirects','cms/media','faq','knowledge-base','knowledge-base/search','communications/dashboard'] as $resource) {
+            Route::get('/'.$resource, [CommunicationsController::class, 'index'])->defaults('resource',$resource);
+            Route::post('/'.$resource, [CommunicationsController::class, 'store'])->defaults('resource',$resource);
+        }
+        foreach (['notification-preferences','notification-templates','communication/providers','communication/deliveries','communication/schedules','communication/campaigns','clinical-escalation-policies','conversations','support/tickets','support/sla-policies','complaints','feedback','reviews','cms/pages','cms/menus','cms/banners','cms/carousels','cms/articles','cms/redirects','cms/media','cms/faq','cms/knowledge-base'] as $resource) {
+            Route::get('/'.$resource.'/{id}', [CommunicationsController::class, 'show'])->defaults('resource',$resource);
+        }
+        foreach (['notifications','notification-templates','communication/providers','communication/deliveries','communication/schedules','communication/campaigns','clinical-alerts','clinical-escalation-policies','conversations','messages','support/tickets','complaints','feedback','reviews','cms/pages','cms/media','knowledge-base'] as $resource) {
+            foreach (['read','archive','mark-all-read','preview','submit-review','approve','activate','test','retry','cancel','schedule','acknowledge','document-action','escalate','reassign','resolve','assign','close','reopen','correct','attach','investigate','respond','redact','publish','unpublish','rollback'] as $action) {
+                Route::post('/'.$resource.'/{id}/'.$action, [CommunicationsController::class, 'action'])->defaults('resource',$resource)->defaults('action',$action);
+            }
+        }
+        foreach (['conversations/{id}/participants','conversations/{id}/messages','conversations/{id}/read','support/tickets/{id}/reply','support/tickets/{id}/internal-note','support/tickets/{id}/assign','support/tickets/{id}/escalate','messages/search','webhooks/communications/{provider}'] as $resource) {
+            Route::get('/'.$resource, [CommunicationsController::class, 'index'])->defaults('resource',$resource);
+            Route::post('/'.$resource, [CommunicationsController::class, 'store'])->defaults('resource',$resource);
+        }
+        foreach (['analytics/overview','analytics/executive','analytics/medical-director','analytics/cfo','analytics/hospital-administrator','analytics/group','analytics/hospitals','analytics/departments','analytics/patients','analytics/opd','analytics/appointments','analytics/queues','analytics/ipd','analytics/beds','analytics/emergency','analytics/icu','analytics/nicu','analytics/clinical-quality','analytics/patient-safety','analytics/infection-control','analytics/doctors','analytics/nursing','analytics/surgery','analytics/pharmacy','analytics/medication-safety','analytics/laboratory','analytics/radiology','analytics/blood-bank','analytics/maternity','analytics/ambulance','analytics/rehabilitation','analytics/telemedicine','analytics/revenue-cycle','analytics/billing','analytics/payments','analytics/insurance','analytics/finance','analytics/profitability','analytics/cost-centers','analytics/inventory','analytics/procurement','analytics/hr','analytics/attendance','analytics/payroll','analytics/equipment','analytics/maintenance','analytics/patient-experience','analytics/communications','analytics/support','analytics/kpis','analytics/targets','analytics/dashboards','analytics/reports','analytics/report-datasets','analytics/report-schedules','analytics/report-history','analytics/warehouse','analytics/pipelines','analytics/data-quality','analytics/reconciliation','analytics/lineage','analytics/forecasts','analytics/forecast-models','ai/capabilities','ai/knowledge/search','ai/assistant/query','ai/analytics/explain','ai/clinical/draft','ai/clinical/summarize','ai/providers','ai/models','ai/prompts','ai/knowledge/documents','ai/evaluations','ai/usage','ai/audit','ai/incidents'] as $resource) {
+            Route::get('/'.$resource, [AnalyticsController::class, 'index'])->defaults('resource',$resource);
+            Route::post('/'.$resource, [AnalyticsController::class, 'store'])->defaults('resource',$resource);
+        }
+        foreach (['analytics/kpis','analytics/targets','analytics/dashboards','analytics/reports','analytics/report-runs','analytics/report-schedules','analytics/pipelines','analytics/pipeline-runs','analytics/data-quality/issues','analytics/reconciliations','analytics/forecasts','analytics/forecast-models','ai/models','ai/prompts','ai/knowledge/documents','ai/evaluations','ai/requests','ai/drafts','ai/incidents','ai/capabilities'] as $resource) {
+            Route::get('/'.$resource.'/{id}', [AnalyticsController::class, 'show'])->defaults('resource',$resource);
+        }
+        foreach (['analytics/kpis','analytics/targets','analytics/dashboards','analytics/reports','analytics/report-runs','analytics/report-schedules','analytics/pipelines','analytics/data-quality/issues','analytics/reconciliations','analytics/forecasts','analytics/forecast-models','ai/models','ai/prompts','ai/knowledge/documents','ai/evaluations','ai/requests','ai/drafts','ai/incidents','ai/capabilities'] as $resource) {
+            foreach (['submit-review','approve','activate','archive','duplicate','share','preview','generate','cancel','download','run','backfill','assign','resolve','reconcile','evaluate','suspend','retire','index','accept','reject','record-incident'] as $action) {
+                Route::post('/'.$resource.'/{id}/'.$action, [AnalyticsController::class, 'action'])->defaults('resource',$resource)->defaults('action',$action);
+            }
+        }
+        foreach (['integrations','integration-partners','integration-messages','integration-quarantine','integration-dead-letters','integrations/health','fhir/mappings','fhir/profiles','fhir/imports','fhir/exports','terminology/code-systems','terminology/value-sets','terminology/concept-maps','api-clients','webhooks','webhook-deliveries','security/overview','security/alerts','security/incidents','security/vulnerabilities','security/policies','security/audit-logs','security/certificates','security/key-metadata','security/exceptions','privacy/overview','privacy/consents','privacy/sharing-history','privacy/requests','privacy/assessments','privacy/retention-policies','privacy/legal-holds','privacy/dlp-events','compliance/frameworks','compliance/requirements','compliance/controls','compliance/evidence','compliance/risks','compliance/clinical-hazards','compliance/reports'] as $resource) {
+            Route::get('/'.$resource, [InteroperabilityController::class, 'index'])->defaults('resource',$resource);
+            Route::post('/'.$resource, [InteroperabilityController::class, 'store'])->defaults('resource',$resource);
+        }
+        foreach (['integrations','integration-partners','integration-messages','integration-quarantine','fhir/mappings','fhir/profiles','fhir/imports','fhir/exports','terminology/concept-maps','api-clients','webhooks','webhook-deliveries','security/alerts','security/incidents','privacy/requests','privacy/assessments','privacy/retention-policies','privacy/legal-holds','compliance/controls','compliance/risks','compliance/clinical-hazards'] as $resource) {
+            Route::get('/'.$resource.'/{id}', [InteroperabilityController::class, 'show'])->defaults('resource',$resource);
+        }
+        foreach (['integrations','integration-messages','integration-quarantine','fhir/mappings','fhir/profiles','fhir/imports','fhir/exports','terminology/concept-maps','api-clients','webhooks','webhook-deliveries','security/incidents','privacy/requests','privacy/retention-policies','privacy/legal-holds','compliance/controls','compliance/risks','compliance/clinical-hazards'] as $resource) {
+            foreach (['test','submit-review','approve','activate','suspend','health','replay','assign','resolve','release','rotate','revoke','retry','import','export','validate','translate','assess','contain','close','dry-run'] as $action) {
+                Route::post('/'.$resource.'/{id}/'.$action, [InteroperabilityController::class, 'action'])->defaults('resource',$resource)->defaults('action',$action);
+            }
+        }
+        Route::get('/fhir/r4/metadata', [InteroperabilityController::class, 'capability'])->defaults('version','r4');
+        Route::get('/fhir/r5/metadata', [InteroperabilityController::class, 'capability'])->defaults('version','r5');
     });
     Route::post('/auth/forgot-password', fn()=>response()->json(['success'=>true,'message'=>'If the account exists, recovery instructions will be sent.']));
     Route::post('/auth/reset-password', fn()=>response()->json(['success'=>true,'message'=>'Password reset request accepted for processing.']));
