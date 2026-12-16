@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Fhir(){return <ResourcePage title="FHIR mappings" description="Development-stage mapping foundation; no public FHIR endpoint is enabled." resource="FHIR mapping"/>}

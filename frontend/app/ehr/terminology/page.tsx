@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Terminology(){return <ResourcePage title="Terminology" description="Versioned clinical terminology and mappings require qualified validation." resource="terminology mapping"/>}

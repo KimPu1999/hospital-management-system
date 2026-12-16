@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Pending(){return <ResourcePage title="Pending results" description="Result delivery, review, follow-up, and escalation remain distinct states." resource="pending result"/>}

@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Emergency(){return <ResourcePage title="Emergency access review" description="Break-glass access is patient-specific, time-limited, audited, and not tenant-wide." resource="emergency access request"/>}

@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Alerts(){return <ResourcePage title="Clinical alerts" description="Governed alerts require approved rules and explicit acknowledgment." resource="clinical alert"/>}

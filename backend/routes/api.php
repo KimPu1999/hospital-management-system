@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\OrganizationController;
 use App\Http\Controllers\Api\PatientController;
 use App\Http\Controllers\Api\SchedulingController;
 use App\Http\Controllers\Api\ClinicalController;
+use App\Http\Controllers\Api\EhrController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -68,6 +69,25 @@ Route::prefix('v1')->group(function () {
         }
         Route::post('/clinical-notes/{id}/sign', [ClinicalController::class, 'transition'])->defaults('resource','clinical-note')->defaults('action','sign');
         Route::post('/clinical-notes/{id}/amend', [ClinicalController::class, 'transition'])->defaults('resource','clinical-note')->defaults('action','amend');
+        foreach (['ehr/patients','clinical-problems','chronic-registries','clinical-tasks','pending-results','clinical-alerts','clinical-alert-rules','clinical-confidentiality-policies','clinical-record-sharing-requests','fhir-mappings','fhir-exports','clinical-data-quality/overview'] as $resource) {
+            Route::get('/'.$resource, [EhrController::class, 'index'])->defaults('resource', $resource);
+        }
+        foreach (['overview','timeline','health-summary','encounters','care-team','clinical-tasks','pending-results'] as $resource) {
+            Route::get('/ehr/patients/{id}/'.$resource, [EhrController::class, 'nestedIndex'])->defaults('resource', $resource);
+        }
+        Route::get('/patients/{id}/problems', [EhrController::class, 'nestedIndex'])->defaults('resource','problems');
+        Route::get('/patients/{id}/immunizations', [EhrController::class, 'nestedIndex'])->defaults('resource','immunizations');
+        Route::get('/patients/{id}/surgical-history', [EhrController::class, 'nestedIndex'])->defaults('resource','surgical-history');
+        Route::get('/patients/{id}/clinical-documents', [EhrController::class, 'nestedIndex'])->defaults('resource','clinical-documents');
+        Route::get('/patients/{id}/clinical-notes', [EhrController::class, 'nestedIndex'])->defaults('resource','clinical-notes');
+        Route::post('/patients/{id}/problems', [EhrController::class, 'nestedStore'])->defaults('resource','problems');
+        Route::post('/patients/{id}/immunizations', [EhrController::class, 'nestedStore'])->defaults('resource','immunizations');
+        Route::get('/clinical-records/{type}/{id}/provenance', [EhrController::class, 'show'])->defaults('resource','provenance');
+        Route::get('/clinical-records/{type}/{id}/access-history', [EhrController::class, 'show'])->defaults('resource','access-history');
+        Route::post('/fhir-exports', [EhrController::class, 'store'])->defaults('resource','fhir-exports');
+        foreach (['health-record','health-summary','clinical-timeline','diagnoses','allergies','medications','immunizations','clinical-documents','consents'] as $resource) {
+            Route::get('/patient-portal/'.$resource, [EhrController::class, 'index'])->defaults('resource','patient-portal-'.$resource);
+        }
     });
     Route::post('/auth/forgot-password', fn()=>response()->json(['success'=>true,'message'=>'If the account exists, recovery instructions will be sent.']));
     Route::post('/auth/reset-password', fn()=>response()->json(['success'=>true,'message'=>'Password reset request accepted for processing.']));

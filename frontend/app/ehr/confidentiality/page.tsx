@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Confidentiality(){return <ResourcePage title="Confidentiality policies" description="Record-level restrictions and purpose-based access require governance approval." resource="confidentiality policy"/>}

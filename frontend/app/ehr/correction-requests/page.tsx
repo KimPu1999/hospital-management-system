@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Corrections(){return <ResourcePage title="Correction requests" description="Patients cannot directly overwrite clinician-authored records." resource="correction request"/>}

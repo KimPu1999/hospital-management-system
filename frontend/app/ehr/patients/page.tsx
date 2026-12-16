@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Patients(){return <ResourcePage title="EHR patients" description="Assigned patient records only; global clinical enumeration is not permitted." resource="EHR patient"/>}

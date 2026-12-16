@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Tasks(){return <ResourcePage title="Clinical tasks" description="Assigned reviews, signatures, reconciliation, and follow-up tasks." resource="clinical task"/>}

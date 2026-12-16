@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Quality(){return <ResourcePage title="Clinical data quality" description="Indicators identify missing metadata and review work; they never auto-edit clinical facts." resource="quality indicator"/>}

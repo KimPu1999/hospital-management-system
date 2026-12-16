@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Rules(){return <ResourcePage title="Clinical alert rules" description="New clinical rules default to inactive pending qualified review." resource="alert rule"/>}

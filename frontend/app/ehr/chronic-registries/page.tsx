@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Registries(){return <ResourcePage title="Chronic registries" description="Clinician-confirmed registry membership and monitoring plans." resource="registry"/>}

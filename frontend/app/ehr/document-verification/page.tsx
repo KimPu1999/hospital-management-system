@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Documents(){return <ResourcePage title="Document verification" description="External clinical documents require identity matching and authorized review." resource="document"/>}
