@@ -42,9 +42,9 @@ pid_matches_service(){
   command="$(process_command "$pid")"; cwd="$(process_cwd "$pid")"; executable="$(process_executable "$pid")"; expected="$(service_cwd "$name")"; port="$(service_port "$name")"
   case "$name" in
     api) { [[ -n "$command" ]] && [[ "$command" == *"php -S 127.0.0.1:${API_PORT}"* && "$command" == *"backend/public"* && "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */php* && "$cwd" == "$expected" && "$(port_owner "$port")" == "$pid" ]]; } ;;
-    hospital) { [[ -n "$command" ]] && [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* ]] && [[ "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */node* && "$cwd" == "$expected" && "$(port_owner "$port")" == "$pid" ]]; } ;;
-    platform) { [[ -n "$command" ]] && [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* ]] && [[ "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */node* && "$cwd" == "$expected" && "$(port_owner "$port")" == "$pid" ]]; } ;;
-    patient) { [[ -n "$command" ]] && [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* ]] && [[ "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */node* && "$cwd" == "$expected" && "$(port_owner "$port")" == "$pid" ]]; } ;;
+    hospital) { [[ -n "$command" ]] && [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* || "$command" == *"npm run start"* || "$command" == *"next start"* || "$command" == *"next-server"* ]] && [[ "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */node* && "$cwd" == "$expected" && "$(port_owner "$port")" == "$pid" ]]; } ;;
+    platform) { [[ -n "$command" ]] && [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* || "$command" == *"npm run start"* || "$command" == *"next start"* || "$command" == *"next-server"* ]] && [[ "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */node* && "$cwd" == "$expected" && "$(port_owner "$port")" == "$pid" ]]; } ;;
+    patient) { [[ -n "$command" ]] && [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* || "$command" == *"npm run start"* || "$command" == *"next start"* || "$command" == *"next-server"* ]] && [[ "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */node* && "$cwd" == "$expected" && "$(port_owner "$port")" == "$pid" ]]; } ;;
     queue) [[ "$command" == *"artisan queue:work"* && "$cwd" == "$expected" ]] ;;
     reverb) [[ "$command" == *"artisan reverb:start"* && "$cwd" == "$expected" ]] ;;
     scheduler) [[ "$command" == *"artisan schedule:work"* && "$cwd" == "$expected" ]] ;;
@@ -58,7 +58,7 @@ pid_matches_any_medicore_service(){
   command="$(process_command "$pid")"; cwd="$(process_cwd "$pid")"; executable="$(process_executable "$pid")"; socket="$(process_listening_socket "$pid")"; expected="$(service_cwd "$name")"
   case "$name" in
     api) { [[ "$command" == *"php -S 127.0.0.1:"* && "$command" == *"backend/public"* && "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */php* && "$cwd" == "$expected" && -n "$socket" ]]; } ;;
-    hospital|platform|patient) { [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* ]] && [[ "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */node* && "$cwd" == "$expected" && -n "$socket" ]]; } ;;
+    hospital|platform|patient) { [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* || "$command" == *"npm run start"* || "$command" == *"next start"* ]] && [[ "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */node* && "$cwd" == "$expected" && -n "$socket" ]]; } ;;
     queue) [[ "$command" == *"artisan queue:work"* && "$cwd" == "$expected" ]] ;;
     reverb) [[ "$command" == *"artisan reverb:start"* && "$cwd" == "$expected" ]] ;;
     scheduler) [[ "$command" == *"artisan schedule:work"* && "$cwd" == "$expected" ]] ;;
@@ -92,7 +92,7 @@ require_free_port(){
   return 1
 }
 stop_managed_service(){
-  local name="$1" pid pf port owner
+  local name="$1" pid pf port owner parent parent_command parent_cwd expected
   pf="$(pid_file "$name")"; pid="$(pid_file_pid "$name")"
   # Older/dev processes may predate PID-file creation. Adopt only when the
   # configured service port and full ownership checks identify this service.
@@ -107,6 +107,19 @@ stop_managed_service(){
   fi
   if [[ -z "$pid" ]]; then rm -f "$pf"; return 0; fi
   if pid_matches_service "$name" "$pid"; then
+    # npm scripts leave a parent process behind when only the listening
+    # next-server child is stopped. Stop that parent only when it is the
+    # expected MEDICORE app directory and a known Next command.
+    if [[ "$name" == hospital || "$name" == platform || "$name" == patient ]]; then
+      parent="$(ps -p "$pid" -o ppid= 2>/dev/null | tr -d '[:space:]')"
+      parent_command="$(process_command "$parent")"
+      parent_cwd="$(process_cwd "$parent")"
+      expected="$(service_cwd "$name")"
+      if [[ "$parent" =~ ^[0-9]+$ && "$parent" != 1 && "$parent_cwd" == "$expected" && ( "$parent_command" == *"npm run dev"* || "$parent_command" == *"npm run start"* || "$parent_command" == *"next dev"* || "$parent_command" == *"next start"* ) ]]; then
+        kill "$parent" 2>/dev/null || true
+        echo "Stopped MEDICORE $name parent (PID $parent)"
+      fi
+    fi
     kill "$pid" 2>/dev/null || true
     echo "Stopped MEDICORE $name (PID $pid)"
   elif kill -0 "$pid" 2>/dev/null; then

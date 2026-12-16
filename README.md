@@ -90,5 +90,7 @@ Phase 16 remains **PARTIAL/BLOCKED** until Laravel, PostgreSQL, Redis, browser a
 
 The final audit verifies all three web production builds and typechecks, hospital frontend unit tests, backend PHP syntax, route/source inventories, and safe startup/UI fixes. The full system remains **NO-GO for production** until Laravel Composer dependencies, PostgreSQL on `5433`, Redis, private storage, browser/mobile verification, isolated backup restore, and independent clinical/security/financial approvals are complete. See [docs/recovery/STEP_17_MASTER_FINAL_AUDIT_REPORT.md](docs/recovery/STEP_17_MASTER_FINAL_AUDIT_REPORT.md) and [docs/recovery/MEDICORE_FINAL_PROJECT_HANDOVER.md](docs/recovery/MEDICORE_FINAL_PROJECT_HANDOVER.md).
 
+Phase 18 stabilized the verified port conflict path: run `make stop` from the repository root, not inside `frontend/`; it now recognizes verified `next start`/`next-server` processes and stops their matching npm parent safely. Composer installation remains blocked when Packagist is unreachable. See [docs/recovery/STEP_18_STABILIZATION_REPORT.md](docs/recovery/STEP_18_STABILIZATION_REPORT.md).
+
 See [docs/PHASE_01_IMPLEMENTATION_REPORT.md](docs/PHASE_01_IMPLEMENTATION_REPORT.md).
 
