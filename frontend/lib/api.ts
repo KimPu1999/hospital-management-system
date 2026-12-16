@@ -50,6 +50,12 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (token && isMutation) headers.set('X-XSRF-TOKEN', token);
   const bearer = accessToken();
   if (bearer) headers.set('Authorization', `Bearer ${bearer}`);
+  const tenantId = typeof window !== 'undefined' ? window.localStorage.getItem('medicore_tenant_id') : null;
+  const hospitalId = typeof window !== 'undefined' ? window.localStorage.getItem('medicore_hospital_id') : null;
+  const branchId = typeof window !== 'undefined' ? window.localStorage.getItem('medicore_branch_id') : null;
+  if (tenantId) headers.set('X-Tenant-ID', tenantId);
+  if (hospitalId) headers.set('X-Hospital-ID', hospitalId);
+  if (branchId) headers.set('X-Branch-ID', branchId);
   headers.set('X-Request-ID', globalThis.crypto?.randomUUID?.() ?? `medicore-${Date.now()}`);
 
   const controller = new AbortController();

@@ -32,11 +32,14 @@ use App\Http\Controllers\Api\InteroperabilityController;
 use App\Http\Controllers\Api\ReliabilityController;
 use App\Http\Controllers\Api\ProductionController;
 use App\Http\Controllers\Api\StoredFileController;
+use App\Http\Controllers\Api\TenantContextController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
     Route::get('/version', [HealthController::class, 'version']);
     Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::middleware('auth:sanctum')->get('/auth/contexts', [TenantContextController::class, 'index']);
+    Route::middleware('auth:sanctum')->post('/auth/contexts/select', [TenantContextController::class, 'select']);
     foreach (['register','login','logout','verify','resend-verification','forgot-password','reset-password','mfa/setup','mfa/confirm','mfa/challenge','mfa/recovery','reauthenticate'] as $action) {
         Route::post('/patient/auth/'.$action, [PatientPortalController::class, 'auth'])->defaults('action',$action);
     }
@@ -46,7 +49,7 @@ Route::prefix('v1')->group(function () {
     foreach (['pages/{slug}','navigation','banners','news','announcements','health-education','faq','knowledge-base','sitemap'] as $resource) {
         Route::get('/public/'.$resource, [CommunicationsController::class, 'publicIndex'])->defaults('resource',$resource);
     }
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', 'tenant.context'])->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::get('/auth/mfa/status', [AuthController::class, 'mfaStatus']);
