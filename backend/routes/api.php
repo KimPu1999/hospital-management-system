@@ -12,6 +12,8 @@ use App\Http\Controllers\Api\MedicationController;
 use App\Http\Controllers\Api\LaboratoryController;
 use App\Http\Controllers\Api\RadiologyController;
 use App\Http\Controllers\Api\InpatientController;
+use App\Http\Controllers\Api\CriticalCareController;
+use App\Http\Controllers\Api\NursingController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -152,6 +154,33 @@ Route::prefix('v1')->group(function () {
             }
         }
         Route::get('/ipd/bed-board', [InpatientController::class, 'index'])->defaults('resource','ipd bed board');
+        foreach (['emergency/departments','emergency/encounters','emergency/rapid-registration','emergency/unknown-patients','emergency/ambulance-arrivals','emergency/prearrival-notifications','emergency/triage/protocols','emergency/triage/assessments','emergency/queue','emergency/zones','emergency/bays','emergency/bed-board','emergency/assessments','emergency/observations','emergency/resuscitation-events','emergency/procedures','emergency/observation-episodes','emergency/dispositions','emergency/discharge-summaries','emergency/dashboard','emergency/reports','icu/units','icu/admission-requests','icu/episodes','icu/beds','icu/bed-board','icu/census','icu/care-teams','icu/monitoring/devices','icu/monitoring/associations','icu/monitoring/measurements','icu/monitoring/summary','icu/ventilation','icu/infusions','icu/fluid-balance','icu/clinical-scores','icu/clinical-alerts','icu/rounds','icu/handoffs','icu/transfers','icu/discharge-summaries','icu/dashboard','icu/reports','nicu/units','nicu/newborns','nicu/newborn-registration','nicu/mother-newborn-links','nicu/admission-requests','nicu/episodes','nicu/incubators','nicu/incubator-board','nicu/census','nicu/observations','nicu/weight-records','nicu/feeding-orders','nicu/feeding-records','nicu/fluid-balance','nicu/care-plans','nicu/rounds','nicu/clinical-alerts','nicu/family-communications','nicu/transfers','nicu/discharge-plans','nicu/discharge-summaries','nicu/dashboard','nicu/reports'] as $resource) {
+            Route::get('/'.$resource, [CriticalCareController::class, 'index'])->defaults('resource',$resource);
+            Route::post('/'.$resource, [CriticalCareController::class, 'store'])->defaults('resource',$resource);
+            Route::get('/'.$resource.'/{id}', [CriticalCareController::class, 'show'])->defaults('resource',$resource);
+        }
+        foreach (['verify-identity','assign-team','start-assessment','start-treatment','reassess','override','sign','acknowledge','escalate','resolve','allocate','release','handoff','ack','review','quarantine','associate','disassociate','record','review-dosing-weight','submit','approve','authorize','confirm-departure','admit','transfer','stepdown','discharge','publish'] as $action) {
+            foreach (['emergency/encounters','emergency/ambulance-arrivals','emergency/triage/assessments','emergency/bay-allocations','emergency/assessments','emergency/resuscitation-events','emergency/discharge-summaries','icu/admission-requests','icu/episodes','icu/monitoring/measurements','icu/ventilation','icu/infusions','icu/fluid-balance','icu/clinical-scores','icu/clinical-alerts','icu/transfers','icu/discharge-summaries','nicu/newborns','nicu/mother-newborn-links','nicu/episodes','nicu/weight-records','nicu/feeding-orders','nicu/feeding-records','nicu/care-plans','nicu/discharge-plans','nicu/discharge-summaries'] as $resource) {
+                Route::post('/'.$resource.'/{id}/'.$action, [CriticalCareController::class, 'action'])->defaults('resource',$resource)->defaults('action',$action);
+            }
+        }
+        foreach (['nursing/departments','nursing/stations','nursing/staff','nursing/competencies','nursing/shifts','nursing/shift-assignments','nursing/shift-replacements','nursing/patient-assignments','nursing/allocation-board','nursing/workload','nursing/dashboard','nursing/charge-nurse-dashboard','nursing/workspace','nursing/quality-dashboard','nursing/quality-indicators','nursing/reports','nursing/billing','nursing/assessment-templates','nursing/assessments','nursing/problem-catalog','nursing/care-plans','nursing/intervention-catalog','nursing/tasks','nursing/risk-instruments','nursing/risk-assessments','nursing/safety-checklists','nursing/observation-schedules','nursing/rounds','nursing/clinical-alerts','emar/patients','emar/occurrences','emar/administrations','bcma/wristbands','bcma/medication-barcodes','bcma/verification-sessions','emar/medication-incidents','emar/near-miss-reports','emar/downtime-records','nursing/infusions','nursing/fluid-balance','nursing/wounds','nursing/dressing-changes','nursing/catheters','nursing/drains','nursing/device-care','nursing/hygiene','nursing/mobility','nursing/repositioning','nursing/nutrition','nursing/feeding','nursing/infection-control/policies','nursing/infection-control/observations','nursing/infection-control/review-tasks','nursing/handoffs','nursing/sbar-communications','nursing/escalations','nursing/education-topics','nursing/education-records','nursing/discharge-checklists','nursing/discharge-summaries','nursing/report-exports','nursing/billing-reconciliation'] as $resource) {
+            Route::get('/'.$resource, [NursingController::class, 'index'])->defaults('resource',$resource);
+            Route::post('/'.$resource, [NursingController::class, 'store'])->defaults('resource',$resource);
+            Route::get('/'.$resource.'/{id}', [NursingController::class, 'show'])->defaults('resource',$resource);
+        }
+        foreach (['nursing/stations','nursing/staff','nursing/shifts','nursing/shift-assignments','nursing/shift-replacements','nursing/patient-assignments','nursing/assessment-templates','nursing/assessments','nursing/care-plans','nursing/tasks','nursing/risk-instruments','nursing/risk-assessments','nursing/safety-checklists','nursing/rounds','nursing/handoffs','nursing/sbar-communications','nursing/escalations','nursing/discharge-checklists','nursing/discharge-summaries','emar/occurrences','emar/administrations','bcma/wristbands','bcma/medication-barcodes','bcma/verification-sessions','emar/medication-incidents','emar/downtime-records','nursing/wounds','nursing/care-devices','nursing/infusion-records'] as $resource) {
+            foreach (['approve','activate','evaluate','amend','assign','start','complete','defer','cancel','transfer','end','archive','restore','review','sign','release','submit','acknowledge','escalate','resolve','administer','partial-administration','refuse','omit','entered-in-error','hold','resume','verify-patient','verify-medication','invalidate','reissue','revoke','reconcile','document-removal'] as $action) {
+                Route::post('/'.$resource.'/{id}/'.$action, [NursingController::class, 'action'])->defaults('resource',$resource)->defaults('action',$action);
+            }
+        }
+        foreach (['nursing-assessments','nursing-problems','nursing-care-plans','nursing-observations','nursing-notes','fluid-intake','fluid-output','fluid-balance','infusion-records','wounds','care-devices','hygiene-records','mobility-assessments','mobility-records','repositioning-records','nutrition-assessments','feeding-records','meal-intake-records','education-records','nursing-discharge-checklist'] as $resource) {
+            Route::get('/encounters/{id}/'.$resource, [NursingController::class, 'index'])->defaults('resource',$resource);
+            Route::post('/encounters/{id}/'.$resource, [NursingController::class, 'store'])->defaults('resource',$resource);
+        }
+        foreach (['hold','resume'] as $action) {
+            Route::post('/medication-orders/{id}/'.$action, [NursingController::class, 'action'])->defaults('resource','medication-orders')->defaults('action',$action);
+        }
     });
     Route::post('/auth/forgot-password', fn()=>response()->json(['success'=>true,'message'=>'If the account exists, recovery instructions will be sent.']));
     Route::post('/auth/reset-password', fn()=>response()->json(['success'=>true,'message'=>'Password reset request accepted for processing.']));
