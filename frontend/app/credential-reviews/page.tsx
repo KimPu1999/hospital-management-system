@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Reviews(){return <ResourcePage title="Credential reviews" description="Review licenses and qualifications independently; uploads are never auto-verified." resource="credential review" createHref="/credential-reviews"/>}

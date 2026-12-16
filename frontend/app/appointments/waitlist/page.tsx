@@ -1,0 +1,1 @@
+import ResourcePage from '../../../components/ResourcePage';export default function Waitlist(){return <ResourcePage title="Appointment waitlist" description="Offer available slots without auto-confirming an appointment." resource="waitlist request" createHref="/appointments/waitlist"/>}

@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Leaves(){return <ResourcePage title="Doctor leave" description="Approved leave affects future availability only through a governed workflow." resource="leave request" createHref="/doctor-leaves"/>}

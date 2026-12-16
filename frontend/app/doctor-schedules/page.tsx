@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Schedules(){return <ResourcePage title="Doctor schedules" description="Recurring consultation availability is separate from duty schedules and clinical privileges." resource="schedule" createHref="/doctor-schedules"/>}

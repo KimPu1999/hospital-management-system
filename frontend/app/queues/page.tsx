@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Queues(){return <ResourcePage title="Queues" description="Centralized operational queues with explicit priority and handoff states." resource="queue" createHref="/queues"/>}

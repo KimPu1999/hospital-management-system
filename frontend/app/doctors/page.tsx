@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Doctors(){return <ResourcePage title="Practitioners" description="Manage authorized practitioner profiles, assignments, credentials, and specialties." resource="practitioner" createHref="/doctors/create"/>}

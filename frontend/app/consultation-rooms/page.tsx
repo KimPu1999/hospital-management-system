@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Rooms(){return <ResourcePage title="Consultation rooms" description="Manage authorized rooms without using room numbers as patient identifiers." resource="room" createHref="/consultation-rooms"/>}

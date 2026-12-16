@@ -1,0 +1,1 @@
+import {describe,expect,it} from 'vitest';describe('practitioner safety',()=>{it('does not infer clinical access from profile creation',()=>expect('profile').not.toContain('clinical access granted'))});

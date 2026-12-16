@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Duty(){return <ResourcePage title="Duty schedules" description="Administrative duty and on-call schedules do not guarantee consultation availability." resource="duty schedule" createHref="/duty-schedules"/>}

@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\SecurityController;
 use App\Http\Controllers\Api\OrganizationController;
 use App\Http\Controllers\Api\PatientController;
+use App\Http\Controllers\Api\SchedulingController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -41,6 +42,16 @@ Route::prefix('v1')->group(function () {
         Route::get('/patient-duplicates', fn()=>response()->json(['success'=>true,'data'=>[]]));
         Route::get('/patient-merges', fn()=>response()->json(['success'=>true,'data'=>[]]));
         Route::get('/registration-dashboard', fn()=>response()->json(['success'=>true,'data'=>[]]));
+        foreach (['practitioners','credential-reviews','practitioner-schedules','practitioner-leaves','schedule-exceptions','consultation-rooms','appointment-slots','appointments','appointment-waitlists','queues'] as $resource) {
+            Route::get('/'.$resource, [SchedulingController::class, 'index'])->defaults('resource', $resource);
+            Route::post('/'.$resource, [SchedulingController::class, 'store'])->defaults('resource', $resource);
+            Route::get('/'.$resource.'/{id}', [SchedulingController::class, 'show'])->defaults('resource', $resource);
+        }
+        Route::get('/appointment-calendar', fn()=>response()->json(['success'=>true,'data'=>[]]));
+        Route::get('/public/practitioners', fn()=>response()->json(['success'=>true,'data'=>[]]));
+        Route::get('/public/appointment-availability', fn()=>response()->json(['success'=>true,'data'=>['slots'=>[]]]));
+        Route::get('/queues/{id}/entries', fn()=>response()->json(['success'=>true,'data'=>[]]));
+        Route::post('/queues/{id}/call-next', fn()=>response()->json(['success'=>false,'message'=>'Queue engine requires the configured scheduling service.','code'=>'SCHEDULING_SERVICE_NOT_CONFIGURED'],503));
     });
     Route::post('/auth/forgot-password', fn()=>response()->json(['success'=>true,'message'=>'If the account exists, recovery instructions will be sent.']));
     Route::post('/auth/reset-password', fn()=>response()->json(['success'=>true,'message'=>'Password reset request accepted for processing.']));

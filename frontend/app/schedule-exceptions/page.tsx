@@ -1,0 +1,1 @@
+import ResourcePage from '../../components/ResourcePage';export default function Exceptions(){return <ResourcePage title="Schedule exceptions" description="Configure temporary sessions, closures, and reduced availability." resource="schedule exception" createHref="/schedule-exceptions"/>}
