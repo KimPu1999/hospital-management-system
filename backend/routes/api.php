@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\EhrController;
 use App\Http\Controllers\Api\MedicationController;
 use App\Http\Controllers\Api\LaboratoryController;
 use App\Http\Controllers\Api\RadiologyController;
+use App\Http\Controllers\Api\InpatientController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -138,6 +139,19 @@ Route::prefix('v1')->group(function () {
         Route::get('/radiology/worklists', [RadiologyController::class, 'index'])->defaults('resource','radiology worklists');
         Route::get('/dicom/studies/{id}/series', [RadiologyController::class, 'index'])->defaults('resource','dicom series');
         Route::get('/dicom/series/{id}/instances', [RadiologyController::class, 'index'])->defaults('resource','dicom instances');
+        foreach (['ipd/admission-requests','ipd/admissions','ipd/pre-admission-assessments','ipd/wards','ipd/rooms','ipd/room-categories','ipd/room-pricing','ipd/beds','ipd/bed-board','ipd/bed-availability','ipd/bed-reservations','ipd/bed-allocations','ipd/census','ipd/care-teams','ipd/ward-rounds','ipd/progress-notes','ipd/vital-signs','ipd/treatment-plans','ipd/clinical-tasks','ipd/consultations','ipd/diet-orders','ipd/nutrition','ipd/medication-orders','ipd/medication-reconciliation','ipd/medication-administration','ipd/laboratory','ipd/radiology','ipd/pending-results','ipd/transfers','ipd/isolation','ipd/infection-control-holds','ipd/patient-leave','ipd/discharge-planning','ipd/discharge-orders','ipd/discharge-summaries','ipd/discharge-clearance','ipd/dama','ipd/death-records','ipd/housekeeping','ipd/bed-turnover','ipd/maintenance','ipd/billing','ipd/reports','ipd/dashboard','patient-portal/admissions','patient-portal/discharge-summaries'] as $resource) {
+            Route::get('/'.$resource, [InpatientController::class, 'index'])->defaults('resource',$resource);
+            Route::post('/'.$resource, [InpatientController::class, 'store'])->defaults('resource',$resource);
+        }
+        foreach (['ipd/admission-requests','ipd/admissions','ipd/wards','ipd/rooms','ipd/beds','ipd/bed-reservations','ipd/bed-allocations','ipd/inpatient-encounters','ipd/transfers','ipd/discharge-summaries'] as $resource) {
+            Route::get('/'.$resource.'/{id}', [InpatientController::class, 'show'])->defaults('resource',$resource);
+        }
+        foreach (['submit','review','approve','confirm','cancel','reserve','allocate','release','assign','accept','complete','sign','amend','request','approve','hold','clear','authorize','depart','inspect','start','finish','reconcile'] as $action) {
+            foreach (['ipd/admission-requests','ipd/admissions','ipd/bed-reservations','ipd/bed-allocations','ipd/transfers','ipd/ward-rounds','ipd/progress-notes','ipd/discharge-planning','ipd/discharge-orders','ipd/discharge-summaries','ipd/housekeeping'] as $resource) {
+                Route::post('/'.$resource.'/{id}/'.$action, [InpatientController::class, 'action'])->defaults('resource',$resource)->defaults('action',$action);
+            }
+        }
+        Route::get('/ipd/bed-board', [InpatientController::class, 'index'])->defaults('resource','ipd bed board');
     });
     Route::post('/auth/forgot-password', fn()=>response()->json(['success'=>true,'message'=>'If the account exists, recovery instructions will be sent.']));
     Route::post('/auth/reset-password', fn()=>response()->json(['success'=>true,'message'=>'Password reset request accepted for processing.']));
