@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\StaffMobileController;
 use App\Http\Controllers\Api\CommunicationsController;
 use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\InteroperabilityController;
+use App\Http\Controllers\Api\ReliabilityController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -386,6 +387,17 @@ Route::prefix('v1')->group(function () {
         }
         Route::get('/fhir/r4/metadata', [InteroperabilityController::class, 'capability'])->defaults('version','r4');
         Route::get('/fhir/r5/metadata', [InteroperabilityController::class, 'capability'])->defaults('version','r5');
+        foreach (['system/reliability/overview','system/audits','system/defects','system/performance','system/incidents','system/backups','system/backups/policies','system/backups/verifications','system/restores','system/disaster-recovery','system/recovery-objectives','system/recovery-exercises','system/alerts','system/downtime-events','system/health','system/readiness','system/metrics'] as $resource) {
+            Route::get('/'.$resource, [ReliabilityController::class, 'index'])->defaults('resource',$resource);
+        }
+        foreach (['system/audits','system/defects','system/performance','system/incidents','system/backups/requests','system/backups/policies','system/restores/requests','system/disaster-recovery','system/recovery-objectives','system/recovery-exercises','system/alerts'] as $resource) {
+            Route::post('/'.$resource, [ReliabilityController::class, 'store'])->defaults('resource',$resource);
+        }
+        foreach (['system/audits','system/defects','system/performance','system/incidents','system/backups','system/backups/verifications','system/restores','system/recovery-exercises','system/alerts'] as $resource) {
+            foreach (['acknowledge','resolve','verify','request','restore','cancel','approve','contain','close','complete'] as $action) {
+                Route::post('/'.$resource.'/{id}/'.$action, [ReliabilityController::class, 'action'])->defaults('resource',$resource)->defaults('action',$action);
+            }
+        }
     });
     Route::post('/auth/forgot-password', fn()=>response()->json(['success'=>true,'message'=>'If the account exists, recovery instructions will be sent.']));
     Route::post('/auth/reset-password', fn()=>response()->json(['success'=>true,'message'=>'Password reset request accepted for processing.']));
