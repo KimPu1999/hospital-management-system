@@ -1,1 +1,1 @@
-import ResourcePage from '../../components/ResourcePage';export default function Patients(){return <ResourcePage title="Patients" description="Tenant-scoped master patient index with privacy-safe search and registration history." resource="patient" createHref="/patients/register"/>}
+import LiveWorkspace from '../../components/LiveWorkspace';export default function Patients(){return <LiveWorkspace kind="patients"/>}

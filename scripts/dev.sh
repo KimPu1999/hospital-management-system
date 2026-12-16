@@ -7,6 +7,15 @@ load_env
 for app in frontend platform-admin patient-portal; do
   [[ -x "$ROOT_DIR/$app/node_modules/.bin/next" ]] || { echo "ERROR: $app dependencies are missing. Run make setup first." >&2; exit 1; }
 done
+# A production build and `next dev` do not share the same webpack chunk layout.
+# Remove only generated Next output so an interrupted/concurrent build cannot make
+# the dev server load a stale runtime (for example, missing ./1616.js).
+for app in frontend platform-admin patient-portal; do
+  if [[ -f "$ROOT_DIR/$app/.next/BUILD_ID" ]]; then
+    echo "Removing stale production cache for $app before dev startup."
+    rm -rf "$ROOT_DIR/$app/.next"
+  fi
+done
 require_free_port api "$API_PORT" || exit 1
 require_free_port hospital "$HOSPITAL_PORT" || exit 1
 require_free_port platform "$PLATFORM_PORT" || exit 1

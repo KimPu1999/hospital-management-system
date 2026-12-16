@@ -1,2 +1,2 @@
-import AnalyticsWorkspace from '../../../components/AnalyticsWorkspace';
-export default async function Page({params}:{params:Promise<{slug?:string[]}>}){return <AnalyticsWorkspace slug={(await params).slug}/>}
+import LiveWorkspace from '../../../components/LiveWorkspace';
+export default function Page(){return <LiveWorkspace kind="analytics"/>}

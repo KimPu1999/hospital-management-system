@@ -1,1 +1,1 @@
-import ResourcePage from '../../components/ResourcePage';export default function Appointments(){return <ResourcePage title="Appointments" description="Schedule administrative appointments with conflict-safe server validation." resource="appointment" createHref="/appointments/create"/>}
+import LiveWorkspace from '../../components/LiveWorkspace';export default function Appointments(){return <LiveWorkspace kind="appointments"/>}

@@ -1,1 +1,1 @@
-import ClinicalWorkspace from '../../components/ClinicalWorkspace';export default function Opd(){return <ClinicalWorkspace title="OPD" section="Outpatient department"/>}
+import LiveWorkspace from '../../components/LiveWorkspace';export default function Opd(){return <LiveWorkspace kind="opd"/>}
