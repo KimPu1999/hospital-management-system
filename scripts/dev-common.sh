@@ -6,15 +6,23 @@ LOG_DIR="$STATE_DIR/logs"
 ENV_FILE="${MEDICORE_ENV_FILE:-$ROOT_DIR/.env}"
 mkdir -p "$LOG_DIR"
 load_env() {
-  local had_api="${MEDICORE_API_PORT+x}" value_api="${MEDICORE_API_PORT-}" had_hospital="${MEDICORE_HOSPITAL_PORT+x}" value_hospital="${MEDICORE_HOSPITAL_PORT-}" had_platform="${MEDICORE_PLATFORM_PORT+x}" value_platform="${MEDICORE_PLATFORM_PORT-}" had_patient="${MEDICORE_PATIENT_PORT+x}" value_patient="${MEDICORE_PATIENT_PORT-}" had_api_url="${NEXT_PUBLIC_API_URL+x}" value_api_url="${NEXT_PUBLIC_API_URL-}"
-  if [[ -f "$ENV_FILE" ]]; then set -a; source "$ENV_FILE"; set +a; fi
+  local key value line had_api="${MEDICORE_API_PORT+x}" value_api="${MEDICORE_API_PORT-}" had_hospital="${MEDICORE_HOSPITAL_PORT+x}" value_hospital="${MEDICORE_HOSPITAL_PORT-}" had_platform="${MEDICORE_PLATFORM_PORT+x}" value_platform="${MEDICORE_PLATFORM_PORT-}" had_patient="${MEDICORE_PATIENT_PORT+x}" value_patient="${MEDICORE_PATIENT_PORT-}" had_api_url="${NEXT_PUBLIC_API_URL+x}" value_api_url="${NEXT_PUBLIC_API_URL-}"
+  if [[ -f "$ENV_FILE" ]]; then
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      line="${line#${line%%[![:space:]]*}}"
+      [[ -z "$line" || "${line:0:1}" == '#' || "$line" != *=* ]] && continue
+      key="${line%%=*}"; value="${line#*=}"
+      [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+      export "$key=$value"
+    done < "$ENV_FILE"
+  fi
   if [[ "$had_api" == x ]]; then MEDICORE_API_PORT="$value_api"; fi
   if [[ "$had_hospital" == x ]]; then MEDICORE_HOSPITAL_PORT="$value_hospital"; fi
   if [[ "$had_platform" == x ]]; then MEDICORE_PLATFORM_PORT="$value_platform"; fi
   if [[ "$had_patient" == x ]]; then MEDICORE_PATIENT_PORT="$value_patient"; fi
   if [[ "$had_api_url" == x ]]; then NEXT_PUBLIC_API_URL="$value_api_url"; fi
-  API_PORT="${MEDICORE_API_PORT:-${API_PORT:-8000}}"; HOSPITAL_PORT="${MEDICORE_HOSPITAL_PORT:-${HOSPITAL_PORT:-3000}}"; PLATFORM_PORT="${MEDICORE_PLATFORM_PORT:-${PLATFORM_PORT:-3001}}"; PATIENT_PORT="${MEDICORE_PATIENT_PORT:-${PATIENT_PORT:-3002}}"
-  DB_HOST="${DB_HOST:-127.0.0.1}"; DB_PORT="${DB_PORT:-5433}"; REDIS_HOST="${REDIS_HOST:-127.0.0.1}"; REDIS_PORT="${REDIS_PORT:-6379}"; MEDICORE_START_REDIS="${MEDICORE_START_REDIS:-false}"
+  API_PORT="${MEDICORE_API_PORT:-${API_PORT:-8000}}"; HOSPITAL_PORT="${MEDICORE_HOSPITAL_PORT:-${HOSPITAL_PORT:-3000}}"; PLATFORM_PORT="${MEDICORE_PLATFORM_PORT:-${PLATFORM_PORT:-3001}}"; PATIENT_PORT="${MEDICORE_PATIENT_PORT:-${MEDICORE_PORTAL_PORT:-${PATIENT_PORT:-3002}}}"
+  DB_HOST="${DB_HOST:-127.0.0.1}"; DB_PORT="${MEDICORE_POSTGRES_PORT:-${DB_PORT:-5433}}"; REDIS_HOST="${REDIS_HOST:-127.0.0.1}"; REDIS_PORT="${MEDICORE_REDIS_PORT:-${REDIS_PORT:-6379}}"; MEDICORE_START_REDIS="${MEDICORE_START_REDIS:-false}"
 }
 pid_file(){ echo "$STATE_DIR/$1.pid"; }
 log_file(){ echo "$LOG_DIR/$1.log"; }

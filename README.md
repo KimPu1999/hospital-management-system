@@ -19,12 +19,19 @@ The unified native startup manages the hospital web `:3000`, platform admin `:30
 Useful commands:
 
 ```sh
+make help                  # complete command reference
+make doctor                # inspect native macOS prerequisites and service state
+make install               # install backend/frontend dependencies without resetting data
+make verify                # doctor, PHP syntax and frontend typechecks
 make status                 # actual managed PID and port status
 make health                 # API, frontend, PostgreSQL and Redis checks
 make logs                   # recent logs; make logs SERVICE=api for one service
 make stop                  # stops only PID files created by MEDICORE
 make restart
 make test
+make build
+make backup
+make security-audit
 ```
 
 Ports can be changed without overwriting `.env`:
@@ -32,6 +39,8 @@ Ports can be changed without overwriting `.env`:
 ```sh
 MEDICORE_API_PORT=8100 MEDICORE_HOSPITAL_PORT=3100 make dev
 ```
+
+Configuration precedence is: command-line environment variables, then the root `.env`, then built-in development defaults. `make setup` creates missing `.env`, `backend/.env`, and frontend `.env.local` files without overwriting existing files or keys. Startup parses dotenv values as data; it does not execute `.env` as shell code. `MEDICORE_POSTGRES_PORT=5433`, `MEDICORE_REDIS_PORT=6379`, `MEDICORE_REVERB_PORT=8080`, `MEDICORE_MINIO_PORT=9000`, and `MEDICORE_MINIO_CONSOLE_PORT=9001` are supported aliases.
 
 `make dev` first checks each port. If the port is already owned by a verified MEDICORE process (matching PID, command, working directory and service port), it adopts/reuses that process; repeated `make dev` calls are therefore idempotent. An unrelated process is never killed: startup stops with its PID and an exact port override suggestion. Stale PID files are removed only after the process is confirmed dead. If startup fails halfway through, only processes started by that invocation are cleaned up.
 
@@ -60,6 +69,8 @@ make status
 make health
 make stop
 ```
+
+`make migrate` never runs destructive reset/fresh/wipe commands. `make restore` requires both `BACKUP_FILE=/path/to/file.dump` and `CONFIRM_RESTORE=YES`, and only permits local/development environments. Docker is optional and is never started by `make dev`; use `make docker-up` only when a Compose file and Docker are intentionally available.
 
 Only synthetic development data is permitted. Clinical production readiness is **NO-GO**.
 

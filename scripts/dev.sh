@@ -5,6 +5,19 @@ source "$ROOT_DIR/scripts/dev-common.sh"
 EXTERNAL_NEXT_PUBLIC_API_URL_SET="${NEXT_PUBLIC_API_URL+x}"
 EXTERNAL_NEXT_PUBLIC_API_URL="${NEXT_PUBLIC_API_URL-}"
 load_env
+START_LOCK="$STATE_DIR/start.lock"
+if ! mkdir "$START_LOCK" 2>/dev/null; then
+  lock_pid="$(cat "$START_LOCK/pid" 2>/dev/null || true)"
+  if [[ -n "$lock_pid" ]] && kill -0 "$lock_pid" 2>/dev/null; then
+    echo "ERROR: another MEDICORE startup is already running (PID $lock_pid)." >&2
+    exit 1
+  fi
+  rm -rf "$START_LOCK"
+  mkdir "$START_LOCK"
+fi
+echo "$$" > "$START_LOCK/pid"
+release_start_lock(){ rm -rf "$START_LOCK"; }
+trap release_start_lock EXIT
 EXPECTED_API_URL="http://127.0.0.1:${API_PORT}/api/v1"
 if [[ "$EXTERNAL_NEXT_PUBLIC_API_URL_SET" == x && "$EXTERNAL_NEXT_PUBLIC_API_URL" != "$EXPECTED_API_URL" ]]; then
   echo "ERROR: NEXT_PUBLIC_API_URL=$EXTERNAL_NEXT_PUBLIC_API_URL does not match MEDICORE_API_PORT=$API_PORT. Set both to $EXPECTED_API_URL or remove the override." >&2
