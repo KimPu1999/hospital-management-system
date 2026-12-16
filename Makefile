@@ -1,4 +1,4 @@
-.PHONY: setup dev stop restart status health logs test lint build docs
+.PHONY: setup dev stop restart status health logs test lint build docs redis-start redis-stop redis-status redis-logs
 
 setup:
 	@bash scripts/setup.sh
@@ -31,3 +31,15 @@ build:
 
 docs:
 	@echo "Documentation is in docs/"
+
+redis-start:
+	@bash scripts/redis.sh start
+
+redis-stop:
+	@bash scripts/redis.sh stop
+
+redis-status:
+	@bash scripts/redis.sh status
+
+redis-logs:
+	@bash scripts/redis.sh logs

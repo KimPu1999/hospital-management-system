@@ -4,7 +4,7 @@ Production-oriented foundation for a multi-tenant hospital management ecosystem.
 
 This repository was empty at handoff. Phase 01 now contains a Laravel-compatible backend structure, versioned API foundation, PostgreSQL schema, separate Next.js hospital/platform/patient applications, Docker infrastructure, mobile app placeholders, and implementation documentation.
 
-The Laravel dependency tree and Docker/Flutter tooling are environment-dependent. The lightweight `backend/public/index.php` fallback exposes health/version routes for local smoke testing before Composer dependencies are installed. Its health response explicitly reports `runtime=php-fallback`; its readiness endpoint returns HTTP 503 until Laravel, PostgreSQL and Redis are verified.
+The Laravel dependency tree and Docker/Flutter tooling are environment-dependent. The native startup requires the real Laravel Composer runtime; it does not substitute a PHP fallback server.
 
 ## Quick start — native macOS development
 
@@ -44,6 +44,12 @@ make dev
 
 # Start Redis under MEDICORE ownership when redis-server is installed
 MEDICORE_START_REDIS=true make dev
+
+# Or manage the approved native Redis process separately
+make redis-start
+make redis-status
+make redis-logs
+make redis-stop
 
 # Use alternate application ports without changing credentials or databases
 MEDICORE_API_PORT=8100 MEDICORE_HOSPITAL_PORT=3100 \

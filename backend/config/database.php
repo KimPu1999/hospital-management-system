@@ -21,7 +21,7 @@ return [
     'migrations' => ['table' => 'migrations', 'update_date_on_publish' => true],
     'redis' => [
         'client' => env('REDIS_CLIENT', 'predis'),
-        'default' => ['url' => env('REDIS_URL'), 'host' => env('REDIS_HOST', '127.0.0.1'), 'password' => env('REDIS_PASSWORD'), 'port' => env('REDIS_PORT', '6379'), 'database' => env('REDIS_DB', '0')],
-        'cache' => ['url' => env('REDIS_URL'), 'host' => env('REDIS_HOST', '127.0.0.1'), 'password' => env('REDIS_PASSWORD'), 'port' => env('REDIS_PORT', '6379'), 'database' => env('REDIS_CACHE_DB', '1')],
+        'default' => ['url' => env('REDIS_URL'), 'host' => env('REDIS_HOST', '127.0.0.1'), 'username' => env('REDIS_USERNAME'), 'password' => env('REDIS_PASSWORD'), 'port' => env('REDIS_PORT', '6379'), 'database' => env('REDIS_DB', '0'), 'read_timeout' => (int) env('REDIS_READ_TIMEOUT', 60), 'context' => ['stream' => ['tcp_nodelay' => true]]],
+        'cache' => ['url' => env('REDIS_CACHE_URL', env('REDIS_URL')), 'host' => env('REDIS_HOST', '127.0.0.1'), 'username' => env('REDIS_USERNAME'), 'password' => env('REDIS_PASSWORD'), 'port' => env('REDIS_PORT', '6379'), 'database' => env('REDIS_CACHE_DB', '1'), 'read_timeout' => (int) env('REDIS_READ_TIMEOUT', 60), 'context' => ['stream' => ['tcp_nodelay' => true]]],
     ],
 ];
