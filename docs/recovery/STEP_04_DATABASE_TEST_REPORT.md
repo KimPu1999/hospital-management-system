@@ -6,7 +6,7 @@ Executed checks:
 
 - Direct PostgreSQL connection on port 5433: PASS.
 - PDO PostgreSQL availability: PASS.
-- Isolated application of all 28 SQL migrations: PASS.
+- Isolated application of all 28 schema SQL migrations: PASS.
 - Actual development database application, one migration per transaction: PASS.
 - Actual table/constraint inventory: PASS.
 - Laravel `artisan migrate:status`: BLOCKED; Composer vendor directory is absent.

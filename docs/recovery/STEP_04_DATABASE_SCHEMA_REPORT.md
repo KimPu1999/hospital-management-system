@@ -9,13 +9,13 @@ Status: PARTIAL PASS — the existing approved SQL foundation was repaired, isol
 Actual database state:
 
 - Database: `medicore_db` on PostgreSQL port `5433`
-- Public base tables: 1,844
+- Public base tables: 1,845
 - Columns: 14,497
 - Primary-key constraints: 1,906
 - Foreign-key constraints: 4,245
 - Unique constraints: 452
 - Check constraints: 150
-- Indexes: 2,361
+- Indexes: 2,362
 - Views: 0; triggers: 0; sequences: 0
 - Extensions: `plpgsql`, `pgcrypto`
 
@@ -23,5 +23,5 @@ All application identifiers use UUID columns in the implemented SQL foundation. 
 
 ## Scope limits
 
-The repository contains 28 raw SQL foundation migrations, not Laravel PHP migration classes. The schema was not represented as 1,844 hand-written Eloquent models because that would fabricate domain behavior. Only the existing `User` model is currently present. See the model and remaining-blocker reports.
+The repository contains 29 raw SQL foundation migrations, not Laravel PHP migration classes. The schema was not represented as 1,845 hand-written Eloquent models because that would fabricate domain behavior. Core verified models were added; see the model and remaining-blocker reports.
 

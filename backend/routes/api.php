@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\SecurityController;
 use App\Http\Controllers\Api\OrganizationController;
 use App\Http\Controllers\Api\PatientController;
+use App\Http\Controllers\Api\AppointmentController;
 use App\Http\Controllers\Api\SchedulingController;
 use App\Http\Controllers\Api\ClinicalController;
 use App\Http\Controllers\Api\EhrController;
@@ -64,7 +65,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/patients/search', [PatientController::class, 'search']);
         Route::post('/patients', [PatientController::class, 'store']);
         Route::post('/patients/temporary-registration', [PatientController::class, 'temporaryRegistration']);
-        Route::get('/patients/{id}', [PatientController::class, 'show']);
+        Route::patch('/patients/{id}', [PatientController::class, 'update'])->whereUuid('id');
+        Route::get('/patients/{id}', [PatientController::class, 'show'])->whereUuid('id');
         Route::get('/patients/{id}/identifiers', fn()=>response()->json(['success'=>true,'data'=>[]]));
         Route::get('/patients/{id}/contacts', fn()=>response()->json(['success'=>true,'data'=>[]]));
         Route::get('/patients/{id}/relationships', fn()=>response()->json(['success'=>true,'data'=>[]]));
@@ -74,7 +76,13 @@ Route::prefix('v1')->group(function () {
         Route::get('/patient-duplicates', fn()=>response()->json(['success'=>true,'data'=>[]]));
         Route::get('/patient-merges', fn()=>response()->json(['success'=>true,'data'=>[]]));
         Route::get('/registration-dashboard', fn()=>response()->json(['success'=>true,'data'=>[]]));
-        foreach (['practitioners','credential-reviews','practitioner-schedules','practitioner-leaves','schedule-exceptions','consultation-rooms','appointment-slots','appointments','appointment-waitlists','queues'] as $resource) {
+        Route::get('/appointments', [AppointmentController::class, 'index']);
+        Route::post('/appointments', [AppointmentController::class, 'store']);
+        Route::get('/appointments/{id}', [AppointmentController::class, 'show'])->whereUuid('id');
+        Route::post('/appointments/{id}/confirm', fn ($request, $id) => app(AppointmentController::class)->transition($request, $id, 'confirmed'))->whereUuid('id');
+        Route::post('/appointments/{id}/cancel', fn ($request, $id) => app(AppointmentController::class)->transition($request, $id, 'cancelled'))->whereUuid('id');
+        Route::post('/appointments/{id}/check-in', fn ($request, $id) => app(AppointmentController::class)->transition($request, $id, 'checked_in'))->whereUuid('id');
+        foreach (['practitioners','credential-reviews','practitioner-schedules','practitioner-leaves','schedule-exceptions','consultation-rooms','appointment-slots','appointment-waitlists','queues'] as $resource) {
             Route::get('/'.$resource, [SchedulingController::class, 'index'])->defaults('resource', $resource);
             Route::post('/'.$resource, [SchedulingController::class, 'store'])->defaults('resource', $resource);
             Route::get('/'.$resource.'/{id}', [SchedulingController::class, 'show'])->defaults('resource', $resource);

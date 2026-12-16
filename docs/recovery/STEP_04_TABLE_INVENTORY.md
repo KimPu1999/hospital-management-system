@@ -1,6 +1,6 @@
 # MEDICORE Step 04 — Actual Table Inventory
 
-Generated from PostgreSQL catalog for database `medicore_db` on 2026-12-16 19:05:54 +0630.
+Generated from PostgreSQL catalog for database `medicore_db` on 2026-12-16 19:09:29 +0630.
 
 This is an actual catalog export; it does not include row contents.
 
@@ -1080,6 +1080,7 @@ This is an actual catalog export; it does not include row contents.
 | medication_units|BASE TABLE |
 | medication_verification_sessions|BASE TABLE |
 | medication_waste_records|BASE TABLE |
+| medicore_schema_migrations|BASE TABLE |
 | message_read_states|BASE TABLE |
 | messages|BASE TABLE |
 | mfa_challenges|BASE TABLE |

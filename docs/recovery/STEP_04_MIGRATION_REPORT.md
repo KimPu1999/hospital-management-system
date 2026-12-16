@@ -4,10 +4,10 @@ Status: PASS for raw SQL migration execution; BLOCKED for Laravel Artisan migrat
 
 ## Migrations
 
-- 28 files discovered under `backend/database/migrations/`.
+- 29 files discovered under `backend/database/migrations/`.
 - Execution order is numeric `0001` through `0028`.
-- All 28 files passed in an isolated PostgreSQL database.
-- All 28 files passed against the authorized empty development database, one file per transaction.
+- The original 28 schema files passed in an isolated PostgreSQL database; the ledger migration is metadata-only.
+- All 29 files are recorded in `medicore_schema_migrations`; the original 28 schema files passed against the authorized empty development database, one file per transaction.
 - A single all-files transaction was intentionally not used after PostgreSQL returned `out of shared memory` due to `max_locks_per_transaction`; no server setting was changed.
 
 ## Repairs made

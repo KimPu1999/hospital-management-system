@@ -1,0 +1,44 @@
+openapi: 3.0.3
+info:
+  title: MEDICORE API
+  version: 0.1.0
+  description: Implemented and verified contract subset for the current recovery stage.
+servers:
+  - url: http://127.0.0.1:8000/api/v1
+security:
+  - sanctum: []
+paths:
+  /health:
+    get:
+      security: []
+      responses: { '200': { description: Liveness response } }
+  /ready:
+    get:
+      security: []
+      responses: { '200': { description: Ready }, '503': { description: Dependency unavailable } }
+  /patients:
+    get:
+      responses: { '200': { description: Tenant-scoped patient page }, '403': { description: Tenant context required } }
+    post:
+      responses: { '201': { description: Patient registered }, '403': { description: Tenant context required }, '422': { description: Validation error } }
+  /patients/{id}:
+    get: { responses: { '200': { description: Patient }, '404': { description: Not found } } }
+    patch: { responses: { '200': { description: Updated patient }, '404': { description: Not found } } }
+  /appointments:
+    get: { responses: { '200': { description: Tenant-scoped appointment page } } }
+    post: { responses: { '201': { description: Appointment created }, '409': { description: Overlap or conflict }, '422': { description: Validation error } } }
+  /appointments/{id}:
+    get: { responses: { '200': { description: Appointment }, '404': { description: Not found } } }
+  /appointments/{id}/confirm:
+    post: { responses: { '200': { description: Confirmed }, '409': { description: Invalid transition } } }
+  /appointments/{id}/cancel:
+    post: { responses: { '200': { description: Cancelled }, '409': { description: Invalid transition } } }
+  /analytics/overview:
+    get: { responses: { '200': { description: PostgreSQL-derived metrics }, '403': { description: Tenant context required } } }
+  /notifications:
+    get: { responses: { '200': { description: Authorized notifications } } }
+  /notifications/unread-count:
+    get: { responses: { '200': { description: Unread count } } }
+components:
+  securitySchemes:
+    sanctum: { type: http, scheme: bearer }

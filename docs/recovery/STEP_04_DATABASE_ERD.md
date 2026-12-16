@@ -2,7 +2,7 @@
 
 Status: PASS for catalog-derived relationships; NOT VERIFIED for Laravel relationship behavior.
 
-The authoritative schema contains 4,245 actual foreign keys. The following is a deliberately scoped Mermaid view of actual core relationships, not a claim that it represents all 1,844 tables:
+The authoritative schema contains 4,245 actual foreign keys. The following is a deliberately scoped Mermaid view of actual core relationships, not a claim that it represents all 1,845 tables:
 
 ```mermaid
 erDiagram

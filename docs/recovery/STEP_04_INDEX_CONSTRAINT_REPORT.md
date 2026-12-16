@@ -2,7 +2,7 @@
 
 Status: PASS for applied catalog objects; NOT VERIFIED for production query performance.
 
-- Indexes: 2,361.
+- Indexes: 2,362.
 - Primary keys: 1,906.
 - Unique constraints: 452.
 - Check constraints: 150.

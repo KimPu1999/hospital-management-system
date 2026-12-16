@@ -8453,6 +8453,9 @@ Generated from `information_schema.columns`; no patient or credential values are
 | medication_waste_records|6|created_by|uuid|uuid|YES| |
 | medication_waste_records|7|created_at|timestamp with time zone|timestamptz|NO|now() |
 | medication_waste_records|8|updated_at|timestamp with time zone|timestamptz|NO|now() |
+| medicore_schema_migrations|1|migration_name|character varying|varchar|NO| |
+| medicore_schema_migrations|2|checksum_sha256|character|bpchar|NO| |
+| medicore_schema_migrations|3|applied_at|timestamp with time zone|timestamptz|NO|now() |
 | message_read_states|1|id|uuid|uuid|NO|gen_random_uuid() |
 | message_read_states|2|tenant_id|uuid|uuid|NO| |
 | message_read_states|3|message_id|uuid|uuid|NO| |
