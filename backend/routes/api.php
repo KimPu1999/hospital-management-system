@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\NursingController;
 use App\Http\Controllers\Api\PerioperativeController;
 use App\Http\Controllers\Api\SpecializedClinicalController;
 use App\Http\Controllers\Api\ConnectedCareController;
+use App\Http\Controllers\Api\SupplyChainController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -227,6 +228,20 @@ Route::prefix('v1')->group(function () {
         }
         foreach (['ambulance/trips/{id}','prehospital/encounters/{id}','telemedicine/appointments/{id}','video-rooms/{id}','clinical-messages/threads/{id}','rehabilitation/episodes/{id}','rehabilitation/sessions/{id}'] as $resource) {
             Route::get('/'.$resource, [ConnectedCareController::class, 'index'])->defaults('resource',$resource);
+        }
+        foreach (['inventory/items','inventory/categories','inventory/brands','inventory/manufacturers','inventory/units','inventory/unit-conversions','inventory/items/packaging','inventory/items/barcodes','inventory/imports','inventory/balances','inventory/availability','inventory/ledger','inventory/movements','inventory/lots','inventory/serials','inventory/low-stock','inventory/expiry','inventory/reorder-policies','inventory/reconciliation/discrepancies','inventory/dashboard','inventory/reports','suppliers','supplier-contracts','purchase-requisitions','procurement/approval-queue','procurement/approval-policies','procurement/budgets','procurement/budget-availability','procurement/reorder-recommendations','rfqs','purchase-orders','goods-receipts','inventory/receiving-worklist','supplier-invoices','procurement/unmatched-invoices','purchase-returns','supplier-credit-notes','warehouses','warehouses/availability','warehouses/capacity','stock-requisitions','stock-returns','stock-transfers','stock-counts','stock-adjustments','inventory/quarantine','inventory/damaged-stock','cold-chain/devices','cold-chain/monitoring','cold-chain/excursions','cold-chain/alerts','product-recalls','inventory/disposals','inventory/costing-policies','inventory/cost-layers','inventory/valuation','inventory/landed-costs','inventory/financial-events','inventory/accounting-reconciliation','procurement/dashboard','procurement/reports'] as $resource) {
+            Route::get('/'.$resource, [SupplyChainController::class, 'index'])->defaults('resource',$resource);
+            Route::post('/'.$resource, [SupplyChainController::class, 'store'])->defaults('resource',$resource);
+            Route::get('/'.$resource.'/{id}', [SupplyChainController::class, 'show'])->defaults('resource',$resource);
+        }
+        foreach (['inventory/items','inventory/categories','inventory/brands','inventory/manufacturers','inventory/units','inventory/reorder-policies','suppliers','supplier-contracts','purchase-requisitions','rfqs','purchase-orders','goods-receipts','supplier-invoices','purchase-returns','warehouses','warehouse-locations','stock-requisitions','stock-returns','stock-transfers','stock-counts','stock-adjustments','inventory/quarantine','cold-chain/excursions','cold-chain/alerts','product-recalls','inventory/disposals','inventory/landed-costs'] as $resource) {
+            foreach (['approve','archive','restore','resolve','validate','commit','submit','reject','request-changes','cancel','consolidate','issue','invite-suppliers','evaluate','award','close','acknowledge','amend','confirm','inspect','accept','quarantine','release','putaway','match','resolve-discrepancy','dispatch','reconcile','approve','complete','start','record','recount','post','review','activate','notify','reserve','allocate','pick','issue','receive','verify'] as $action) {
+                Route::post('/'.$resource.'/{id}/'.$action, [SupplyChainController::class, 'action'])->defaults('resource',$resource)->defaults('action',$action);
+            }
+        }
+        foreach (['inventory/items/{id}/packaging','inventory/items/{id}/barcodes','inventory/items/{id}/stock-card','inventory/items/{id}/lots','inventory/lots/{id}/traceability','inventory/serials/{id}/history','suppliers/{id}/contacts','suppliers/{id}/documents','suppliers/{id}/licenses','suppliers/{id}/items','suppliers/{id}/price-lists','suppliers/{id}/evaluations','suppliers/{id}/performance','purchase-orders/{id}/outstanding-items','goods-receipts/{id}/pdf','supplier-invoices/{id}/match-results','warehouses/{id}/locations','warehouses/{id}/hierarchy','warehouses/{id}/stock','warehouses/{id}/assignments','stock-counts/{id}/variances','product-recalls/{id}/traceability'] as $resource) {
+            Route::get('/'.$resource, [SupplyChainController::class, 'index'])->defaults('resource',$resource);
+            Route::post('/'.$resource, [SupplyChainController::class, 'store'])->defaults('resource',$resource);
         }
     });
     Route::post('/auth/forgot-password', fn()=>response()->json(['success'=>true,'message'=>'If the account exists, recovery instructions will be sent.']));
