@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\CommunicationsController;
 use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\InteroperabilityController;
 use App\Http\Controllers\Api\ReliabilityController;
+use App\Http\Controllers\Api\ProductionController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -396,6 +397,14 @@ Route::prefix('v1')->group(function () {
         foreach (['system/audits','system/defects','system/performance','system/incidents','system/backups','system/backups/verifications','system/restores','system/recovery-exercises','system/alerts'] as $resource) {
             foreach (['acknowledge','resolve','verify','request','restore','cancel','approve','contain','close','complete'] as $action) {
                 Route::post('/'.$resource.'/{id}/'.$action, [ReliabilityController::class, 'action'])->defaults('resource',$resource)->defaults('action',$action);
+            }
+        }
+        foreach (['system/deployments','system/releases','system/environments','system/infrastructure','system/services','system/certificates','system/migrations','system/mobile-releases','system/production-readiness','system/production-approvals'] as $resource) {
+            Route::get('/'.$resource, [ProductionController::class, 'index'])->defaults('resource',$resource);
+        }
+        foreach (['system/deployments','system/releases','system/production-approvals','system/mobile-releases'] as $resource) {
+            foreach (['approve','verify','prepare','rollback','revoke','submit','reject'] as $action) {
+                Route::post('/'.$resource.'/{id}/'.$action, [ProductionController::class, 'action'])->defaults('resource',$resource)->defaults('action',$action);
             }
         }
     });
