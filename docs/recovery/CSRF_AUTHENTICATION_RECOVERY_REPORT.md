@@ -8,6 +8,8 @@ The failing request was `POST /api/v1/auth/login` from the frontend login form. 
 
 The previous frontend also persisted Sanctum bearer tokens in `localStorage`, while Laravel was configured for stateful Sanctum/session authentication. This was replaced with cookie-backed sessions.
 
+The active `.env.local` files then revealed a second local-only failure mode: all Next.js applications were configured for `127.0.0.1:8000` while users opened the frontend at `localhost`. The CSRF/session cookies are host-scoped, so that mixed-host setup caused the browser to omit the expected cookie/header pair and reproduce HTTP 419. All three active frontend env files now use `http://localhost:8000` consistently.
+
 ## Implemented changes
 
 - `backend/app/Http/Controllers/Api/AuthController.php`
@@ -35,6 +37,7 @@ The previous frontend also persisted Sanctum bearer tokens in `localStorage`, wh
 - SameSite: `lax`
 - Sanctum stateful domains: `localhost:3000`, `localhost:3001`, `localhost:3002`, and matching `127.0.0.1` origins
 - CORS: exact six local origins, credentialed, no wildcard origin
+- Active frontend API/backend origin: `http://localhost:8000` for all three local apps; no localhost/127.0.0.1 mixing
 - Laravel `bootstrap/app.php`: `statefulApi()` remains enabled
 
 ## Verification

@@ -3,6 +3,10 @@ namespace App\Http\Controllers\Api;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use App\Models\User;
 
 /** Phase 23 boundary. Patient data is not fabricated and staff APIs are not exposed to portal callers. */
 class PatientPortalController
@@ -29,6 +33,24 @@ class PatientPortalController
     }
     public function auth(Request $request, string $action): JsonResponse
     {
+        if ($action === 'login') {
+            $data = $request->validate(['email' => 'required|email:rfc', 'password' => 'required|string']);
+            $user = User::where('email', strtolower($data['email']))->first();
+            $linked = $user && $user->is_active && in_array($user->status ?? 'active', ['active'], true)
+                && Hash::check($data['password'], $user->password)
+                && DB::table('patient_portal_links')->where('user_id', $user->id)->where('status', 'verified')->whereNull('revoked_at')->exists();
+            if (! $linked) return response()->json(['success' => false, 'message' => 'Unable to authenticate with the supplied credentials.', 'code' => 'INVALID_CREDENTIALS'], 401);
+            $request->session()->regenerate();
+            Auth::guard('web')->login($user);
+            return response()->json(['success' => true, 'message' => 'Login successful', 'data' => ['user' => $user]]);
+        }
+        if ($action === 'logout') {
+            if (! Auth::guard('web')->check()) return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            return response()->json(['success' => true, 'message' => 'Logged out']);
+        }
         return response()->json(['success'=>false,'message'=>"Patient {$action} requires the configured patient identity and authentication service. No credential, session, or account state was changed.",'code'=>'PATIENT_AUTH_SERVICE_NOT_CONFIGURED','request_id'=>$request->header('X-Request-ID')],503);
     }
 }
