@@ -18,7 +18,7 @@ fi
 echo "$$" > "$START_LOCK/pid"
 release_start_lock(){ rm -rf "$START_LOCK"; }
 trap release_start_lock EXIT
-EXPECTED_API_URL="http://127.0.0.1:${API_PORT}/api/v1"
+EXPECTED_API_URL="http://localhost:${API_PORT}/api/v1"
 if [[ "$EXTERNAL_NEXT_PUBLIC_API_URL_SET" == x && "$EXTERNAL_NEXT_PUBLIC_API_URL" != "$EXPECTED_API_URL" ]]; then
   echo "ERROR: NEXT_PUBLIC_API_URL=$EXTERNAL_NEXT_PUBLIC_API_URL does not match MEDICORE_API_PORT=$API_PORT. Set both to $EXPECTED_API_URL or remove the override." >&2
   exit 1

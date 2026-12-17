@@ -44,7 +44,7 @@ Configuration precedence is: command-line environment variables, then the root `
 
 `make dev` first checks each port. If the port is already owned by a verified MEDICORE process (matching PID, command, working directory and service port), it adopts/reuses that process; repeated `make dev` calls are therefore idempotent. An unrelated process is never killed: startup stops with its PID and an exact port override suggestion. Stale PID files are removed only after the process is confirmed dead. If startup fails halfway through, only processes started by that invocation are cleaned up.
 
-The frontend applications receive `NEXT_PUBLIC_API_URL=http://127.0.0.1:$MEDICORE_API_PORT/api/v1` from the startup script. If an existing value conflicts with the configured API port, startup fails instead of silently sending requests to another backend. PostgreSQL remains on port `5433` by default. Redis is normally expected to be a native service already running; set `MEDICORE_START_REDIS=true` to start a local, loopback-only development Redis process under MEDICORE ownership.
+The frontend applications receive `NEXT_PUBLIC_API_URL=http://localhost:$MEDICORE_API_PORT/api/v1` from the startup script. If an existing value conflicts with the configured API port, startup fails instead of silently sending requests to another backend. PostgreSQL remains on port `5433` by default. Redis is normally expected to be a native service already running; set `MEDICORE_START_REDIS=true` to start a local, loopback-only development Redis process under MEDICORE ownership.
 
 ```sh
 # Reuse an already-running MEDICORE stack safely

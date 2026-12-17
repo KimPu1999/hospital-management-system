@@ -1,4 +1,4 @@
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:8000/api/v1').replace(/\/+$/, '');
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000/api/v1').replace(/\/+$/, '');
 export const BACKEND_ORIGIN = (process.env.NEXT_PUBLIC_BACKEND_URL ?? API_URL.replace(/\/api\/v1$/, '')).replace(/\/+$/, '');
 
 export class ApiError extends Error {
@@ -65,13 +65,20 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     else init.signal.addEventListener('abort', () => controller.abort(), { once: true });
   }
 
+  const url = `${API_URL}${path.startsWith('/') ? path : `/${path}`}`;
+  const maxAttempts = method === 'GET' ? 2 : 1;
   try {
-    const response = await fetch(`${API_URL}${path.startsWith('/') ? path : `/${path}`}`, {
-      ...init,
-      headers,
-      credentials: 'include',
-      signal: controller.signal,
-    });
+    let response: Response | undefined;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        response = await fetch(url, { ...init, headers, credentials: 'include', signal: controller.signal });
+        break;
+      } catch (error) {
+        if (attempt === maxAttempts) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+    }
+    if (!response) throw new Error('No response received');
     const contentType = response.headers.get('content-type') ?? '';
     const body: unknown = contentType.includes('application/json') ? await response.json().catch(() => null) : await response.text().catch(() => '');
     if (!response.ok) {
@@ -82,7 +89,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   } catch (error) {
     if (error instanceof ApiError) throw error;
     if (error instanceof DOMException && error.name === 'AbortError') throw new ApiError('Request timed out or was cancelled', 408, 'REQUEST_TIMEOUT');
-    throw new ApiError('Backend service is unavailable', 0, 'NETWORK_ERROR');
+    throw new ApiError('Unable to reach the backend service. Confirm Laravel is running on port 8000.', 0, 'NETWORK_ERROR');
   } finally {
     clearTimeout(timeout);
   }
