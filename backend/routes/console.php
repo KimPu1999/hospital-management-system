@@ -5,11 +5,11 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', static function (): void {
+Artisan::command('inspire', function (): void {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Artisan::command('medicore:redis-check', static function (): int {
+Artisan::command('medicore:redis-check', function (): int {
     $key = 'medicore:health:redis:'.bin2hex(random_bytes(8));
     try {
         $connection = Redis::connection('default');

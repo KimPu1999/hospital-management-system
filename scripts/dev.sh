@@ -60,9 +60,9 @@ if [[ "${MEDICORE_START_REDIS:-false}" == 'true' ]]; then
   start_and_track redis redis "$ROOT_DIR" "$(log_file redis)" redis-server --bind 127.0.0.1 --port "$REDIS_PORT" --dir "$STATE_DIR/redis/data" --dbfilename dump.rdb --appendonly no --save 900 1 --save 300 10 --save 60 10000 --protected-mode yes --maxmemory-policy noeviction
 fi
 start_and_track api api "$ROOT_DIR" "$(log_file api)" php backend/artisan serve --host=127.0.0.1 --port="$API_PORT"
-start_and_track hospital hospital "$ROOT_DIR/frontend" "$(log_file hospital)" npm run dev -- --hostname 127.0.0.1 -p "$HOSPITAL_PORT"
-start_and_track platform platform "$ROOT_DIR/platform-admin" "$(log_file platform)" npm run dev -- --hostname 127.0.0.1 -p "$PLATFORM_PORT"
-start_and_track patient patient "$ROOT_DIR/patient-portal" "$(log_file patient)" npm run dev -- --hostname 127.0.0.1 -p "$PATIENT_PORT"
+start_and_track hospital hospital "$ROOT_DIR/frontend" "$(log_file hospital)" ./node_modules/.bin/next dev --hostname 127.0.0.1 -p "$HOSPITAL_PORT"
+start_and_track platform platform "$ROOT_DIR/platform-admin" "$(log_file platform)" ./node_modules/.bin/next dev --hostname 127.0.0.1 -p "$PLATFORM_PORT"
+start_and_track patient patient "$ROOT_DIR/patient-portal" "$(log_file patient)" ./node_modules/.bin/next dev --hostname 127.0.0.1 -p "$PATIENT_PORT"
 require_free_port reverb "${REVERB_SERVER_PORT:-${REVERB_PORT:-8080}}" || exit 1
 start_and_track queue queue "$ROOT_DIR" "$(log_file queue)" php backend/artisan queue:work redis --queue=critical-notifications,high,default,notifications,reports,imports,exports,integrations,maintenance --sleep=1 --tries=3 --timeout=60 --max-jobs=500 --max-time=3600
 start_and_track reverb reverb "$ROOT_DIR" "$(log_file reverb)" php backend/artisan reverb:start --host="${REVERB_SERVER_HOST:-127.0.0.1}" --port="${REVERB_SERVER_PORT:-${REVERB_PORT:-8080}}"

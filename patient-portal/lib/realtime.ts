@@ -18,8 +18,7 @@ export function createRealtimeClient(onStatus?: (status: RealtimeStatus) => void
     if (!key) throw new Error('NEXT_PUBLIC_REVERB_APP_KEY is not configured');
     const host = process.env.NEXT_PUBLIC_REVERB_HOST ?? '127.0.0.1';
     const port = Number(process.env.NEXT_PUBLIC_REVERB_PORT ?? 8080);
-    const token = window.localStorage.getItem('medicore_access_token');
-    const echo: EchoInstance = new Echo({ broadcaster: 'reverb', key, wsHost: host, wsPort: port, wssPort: port, forceTLS: (process.env.NEXT_PUBLIC_REVERB_SCHEME ?? 'http') === 'https', enabledTransports: ['ws', 'wss'], authEndpoint: `${BACKEND_ORIGIN}/broadcasting/auth`, auth: { headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) } } });
+    const echo: EchoInstance = new Echo({ broadcaster: 'reverb', key, wsHost: host, wsPort: port, wssPort: port, forceTLS: (process.env.NEXT_PUBLIC_REVERB_SCHEME ?? 'http') === 'https', enabledTransports: ['ws', 'wss'], authEndpoint: `${BACKEND_ORIGIN}/broadcasting/auth`, withCredentials: true, auth: { headers: { Accept: 'application/json' } } });
     const connection = echo.connector?.pusher?.connection;
     connection?.bind('connected', () => onStatus?.('connected'));
     connection?.bind('connecting', () => onStatus?.('connecting'));

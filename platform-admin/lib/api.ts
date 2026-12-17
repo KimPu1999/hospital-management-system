@@ -12,6 +12,8 @@ export class ApiError extends Error {
     this.name = 'ApiError';
   }
 }
+let csrfRequest: Promise<void> | null = null;
+
 function csrfToken(): string | undefined {
   if (typeof document === 'undefined') return undefined;
   const value = document.cookie.split('; ').find((entry) => entry.startsWith('XSRF-TOKEN='));
@@ -19,15 +21,9 @@ function csrfToken(): string | undefined {
 }
 async function ensureCsrf(): Promise<void> {
   if (typeof window === 'undefined') return;
-  const response = await fetch(`${BACKEND_ORIGIN}/sanctum/csrf-cookie`, {
-    credentials: 'include',
-    headers: { Accept: 'application/json' },
-  });
-  if (!response.ok) throw new ApiError('Unable to initialize secure session', response.status, 'CSRF_UNAVAILABLE');
-}
-function accessToken(): string | undefined {
-  if (typeof window === 'undefined') return undefined;
-  return window.localStorage.getItem('medicore_access_token') ?? undefined;
+  if (csrfToken()) return;
+  if (!csrfRequest) csrfRequest = fetch(`${BACKEND_ORIGIN}/sanctum/csrf-cookie`, { credentials: 'include', headers: { Accept: 'application/json' } }).then((response) => { if (!response.ok) throw new ApiError('Unable to initialize secure session', response.status, 'CSRF_UNAVAILABLE'); }).finally(() => { csrfRequest = null; });
+  await csrfRequest;
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -38,10 +34,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
   if (!(init.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (isMutation) await ensureCsrf();
   const token = csrfToken();
   if (token && isMutation) headers.set('X-XSRF-TOKEN', token);
-  const bearer = accessToken();
-  if (bearer) headers.set('Authorization', `Bearer ${bearer}`);
   const tenantId = typeof window !== 'undefined' ? window.localStorage.getItem('medicore_tenant_id') : null;
   const hospitalId = typeof window !== 'undefined' ? window.localStorage.getItem('medicore_hospital_id') : null;
   const branchId = typeof window !== 'undefined' ? window.localStorage.getItem('medicore_branch_id') : null;
@@ -70,7 +65,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     const body: unknown = contentType.includes('application/json') ? await response.json().catch(() => null) : await response.text().catch(() => '');
     if (!response.ok) {
       const payload = body as { message?: string; code?: string; errors?: unknown } | null;
-      throw new ApiError(payload?.message || `Request failed (${response.status})`, response.status, payload?.code, payload?.errors);
+      throw new ApiError(payload?.message || `Request failed (${response.status})`, response.status, payload?.code ?? (response.status === 419 ? 'CSRF_EXPIRED' : undefined), payload?.errors);
     }
     return body as T;
   } catch (error) {
