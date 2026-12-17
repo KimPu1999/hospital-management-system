@@ -13,5 +13,8 @@ return [
     'key' => env('APP_KEY'),
     'previous_keys' => array_filter(explode(',', (string) env('APP_PREVIOUS_KEYS', ''))),
     'maintenance' => ['driver' => 'file'],
-    'providers' => [App\Providers\AppServiceProvider::class],
+    'providers' => array_merge(
+        Illuminate\Support\ServiceProvider::defaultProviders()->toArray(),
+        [App\Providers\AppServiceProvider::class],
+    ),
 ];
