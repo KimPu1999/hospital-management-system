@@ -25,8 +25,8 @@ class ResetDevelopmentPassword extends Command
             return self::FAILURE;
         }
         $password = (string) env($passwordEnv, '');
-        if (strlen($password) < 12) {
-            $this->error('The password environment variable must contain at least 12 characters.');
+        if (strlen($password) < 8 || strlen($password) > 12) {
+            $this->error('The password environment variable must contain between 8 and 12 characters.');
             return self::FAILURE;
         }
         $user = User::where('email', $email)->first();

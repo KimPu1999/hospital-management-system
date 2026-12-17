@@ -1,0 +1,1 @@
+import Link from 'next/link'; export default function Privacy(){return <main className="auth-panel"><article className="auth-card"><h2>Privacy Policy</h2><p className="subhead">MEDICORE shows patient information only after verified identity, authorization, consent, and tenant policy checks.</p><Link className="text-link" href="/login">Return to sign in</Link></article></main>}

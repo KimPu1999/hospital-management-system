@@ -8,6 +8,7 @@ Date: 2026-12-17
 2. The local `.env` password for `admin@example.test` did not match the password used when the synthetic account was created. The account lookup and Laravel hash verification were working; the configured credential was stale.
 3. The frontend previously mixed `localhost` and `127.0.0.1`, which caused browser cookie/CSRF host mismatches. The active `.env.local` files are now aligned to `http://localhost:8000`.
 4. The ignored root `.env` had become stale after the database password reset. It is now synchronized with the verified local administrator hash.
+5. Password policy was inconsistent: some flows required 12+ characters while local recovery accounts used shorter development credentials.
 
 ## Implemented fixes
 
@@ -28,6 +29,7 @@ Date: 2026-12-17
 - Logout correctly handles Sanctum `TransientToken`, invalidates the session, and regenerates CSRF state.
 - Active frontend `.env.local` files use `localhost:8000` consistently.
 - Email lookup trims whitespace and normalizes email casing before validation and lookup.
+- Password validation is now consistently `min:8|max:12` for patient registration, password reset/change validation, development provisioning, and local password recovery UI fields.
 
 ## Exact local recovery commands
 
@@ -47,6 +49,14 @@ cd /Users/kimpu/Desktop/Hospital-management-system/backend
 SEED_ADMIN_PASSWORD="$(awk -F= '$1=="SEED_ADMIN_PASSWORD"{print substr($0,index($0,"=")+1)}' ../.env)" \
 php artisan medicore:reset-dev-password admin@example.test \
   --password-env=SEED_ADMIN_PASSWORD
+```
+
+The same command can reset the authorized patient development account without placing the password in shell history:
+
+```bash
+MEDICORE_DEV_PATIENT_PASSWORD='your-authorized-8-to-12-character-password' \
+php artisan medicore:reset-dev-password patient@example.test \
+  --password-env=MEDICORE_DEV_PATIENT_PASSWORD
 ```
 
 The currently configured local administrator is `admin@example.test`; its local development password was updated to the compliant value in `.env`. Production credentials were not changed.
@@ -69,6 +79,9 @@ The currently configured local administrator is `admin@example.test`; its local 
 - Staff `/auth/me`: HTTP 200 after login.
 - Staff tenant contexts: HTTP 200 with the assigned development workspace.
 - Valid patient login: HTTP 200.
+- Verified local development password hashes after reset: admin and patient checks passed; password values and hashes were not logged.
+- Fresh-CSRF staff login from `http://localhost:3000`: HTTP 200.
+- Fresh-CSRF patient portal login from `http://localhost:3002`: HTTP 200.
 - Invalid credentials: HTTP 401.
 - Logout: HTTP 200; post-logout profile: HTTP 401.
 - Frontend pages on ports 3000, 3001, and 3002: reachable.

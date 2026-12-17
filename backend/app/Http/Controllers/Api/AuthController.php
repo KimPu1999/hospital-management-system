@@ -7,7 +7,7 @@ class AuthController {
     public function me(Request $request) { return response()->json(['success'=>true,'data'=>['user'=>$request->user()]]); }
     public function mfaStatus(Request $request) { return response()->json(['success'=>true,'data'=>['enabled'=>false,'required'=>false,'enrollment'=>'not_configured']]); }
     public function sessions(Request $request) { return response()->json(['success'=>true,'data'=>[],'meta'=>['pagination'=>['page'=>1,'per_page'=>25,'total'=>0]]]); }
-    public function changePassword(Request $request) { $request->validate(['current_password'=>'required|string','password'=>'required|string|min:12|confirmed']); return response()->json(['success'=>false,'message'=>'Password change requires the configured Laravel application service.','code'=>'NOT_CONFIGURED'],503); }
+    public function changePassword(Request $request) { $request->validate(['current_password'=>'required|string','password'=>'required|string|min:8|max:12|confirmed']); return response()->json(['success'=>false,'message'=>'Password change requires the configured Laravel application service.','code'=>'NOT_CONFIGURED'],503); }
     private function securityEvent(Request $request,string $type,?string $userId,string $outcome):void { try { DB::table('security_events')->insert(['event_type'=>$type,'actor_id'=>$userId,'subject_user_id'=>$userId,'outcome'=>$outcome,'request_id'=>$request->header('X-Request-ID'),'metadata'=>json_encode(['ip'=>$request->ip()]),'created_at'=>now()]); } catch (\Throwable) {} }
 }
 

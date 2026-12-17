@@ -38,8 +38,8 @@ class ProvisionDevelopmentAccounts extends Command
             $email = trim((string) env($spec['email'], ''));
             $password = (string) env($spec['password'], '');
             if ($email === '' && $password === '') continue;
-            if (! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 12) {
-                $this->error("{$key} requires a valid email and a password of at least 12 characters in the environment.");
+            if (! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 8 || strlen($password) > 12) {
+                $this->error("{$key} requires a valid email and a password between 8 and 12 characters in the environment.");
                 return self::FAILURE;
             }
             $configured[$key] = [$spec, $email, $password];
