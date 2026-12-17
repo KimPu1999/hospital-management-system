@@ -34,8 +34,9 @@ class PatientPortalController
     public function auth(Request $request, string $action): JsonResponse
     {
         if ($action === 'login') {
+            $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
             $data = $request->validate(['email' => 'required|email:rfc', 'password' => 'required|string']);
-            $user = User::where('email', strtolower($data['email']))->first();
+            $user = User::where('email', strtolower(trim($data['email'])))->first();
             $linked = $user && $user->is_active && in_array($user->status ?? 'active', ['active'], true)
                 && Hash::check($data['password'], $user->password)
                 && DB::table('patient_portal_links')->where('user_id', $user->id)->where('status', 'verified')->whereNull('revoked_at')->exists();

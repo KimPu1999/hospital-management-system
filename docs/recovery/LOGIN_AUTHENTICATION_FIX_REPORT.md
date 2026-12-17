@@ -7,6 +7,7 @@ Date: 2026-12-17
 1. The live PostgreSQL database was correct (`medicore_db` on `127.0.0.1:5433`) but initially contained no users, tenants, roles, or memberships.
 2. The local `.env` password for `admin@example.test` did not match the password used when the synthetic account was created. The account lookup and Laravel hash verification were working; the configured credential was stale.
 3. The frontend previously mixed `localhost` and `127.0.0.1`, which caused browser cookie/CSRF host mismatches. The active `.env.local` files are now aligned to `http://localhost:8000`.
+4. The ignored root `.env` had become stale after the database password reset. It is now synchronized with the verified local administrator hash.
 
 ## Implemented fixes
 
@@ -26,6 +27,7 @@ Date: 2026-12-17
 - Patient login requires an active account and verified `patient_portal_links` record.
 - Logout correctly handles Sanctum `TransientToken`, invalidates the session, and regenerates CSRF state.
 - Active frontend `.env.local` files use `localhost:8000` consistently.
+- Email lookup trims whitespace and normalizes email casing before validation and lookup.
 
 ## Exact local recovery commands
 
@@ -61,6 +63,8 @@ The currently configured local administrator is `admin@example.test`; its local 
 - `php artisan migrate:status`: reports `Migration table not found`; this project uses SQL foundation migrations and no reset was run.
 - `make health`: API, readiness, PostgreSQL, Redis, and Laravel Redis checks passed.
 - Localhost CSRF initialization: passed.
+- Localhost configured administrator login using the synchronized environment credential: HTTP 200.
+- Fresh-CSRF login with uppercase and space-padded email: HTTP 200 after normalization.
 - Valid staff login: HTTP 200.
 - Staff `/auth/me`: HTTP 200 after login.
 - Staff tenant contexts: HTTP 200 with the assigned development workspace.
