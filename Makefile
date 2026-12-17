@@ -14,7 +14,7 @@ restart:; @bash scripts/stop.sh && bash scripts/dev.sh
 status:; @bash scripts/status.sh
 health:; @bash scripts/health.sh
 logs:; @bash scripts/logs.sh $(SERVICE)
-build:; @for app in frontend platform-admin patient-portal; do (cd $$app && npm run build); done
+build:; @bash scripts/build.sh
 lint:; @find backend/app backend/routes -name '*.php' -print0 | xargs -0 -n1 php -l
 typecheck:; @for app in frontend platform-admin patient-portal; do (cd $$app && npm run typecheck); done
 test:; @bash scripts/test.sh
