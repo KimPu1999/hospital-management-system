@@ -1,0 +1,1 @@
+All three frontend typechecks passed and the hospital production build passed after adding EnterpriseReadWorkspace and wiring billing, finance, HR, asset and fixed-asset route shells to supported read endpoints. Browser tests were unavailable.

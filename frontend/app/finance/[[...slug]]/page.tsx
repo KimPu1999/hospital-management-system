@@ -1,2 +1,2 @@
-import FinanceWorkspace from '../../../components/FinanceWorkspace';
-export default async function FinancePage({params}:{params:Promise<{slug?:string[]}>}){return <FinanceWorkspace slug={(await params).slug}/>}
+import EnterpriseReadWorkspace from '../../../components/EnterpriseReadWorkspace';
+export default async function FinancePage({params}:{params:Promise<{slug?:string[]}>}){return <EnterpriseReadWorkspace domain="finance" slug={(await params).slug}/>}

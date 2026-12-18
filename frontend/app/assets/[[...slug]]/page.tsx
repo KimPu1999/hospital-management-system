@@ -1,2 +1,2 @@
-import AssetManagementWorkspace from '../../../components/AssetManagementWorkspace';
-export default async function Page({params}:{params:Promise<{slug?:string[]}>}){return <AssetManagementWorkspace kind="assets" slug={(await params).slug}/>}
+import EnterpriseReadWorkspace from '../../../components/EnterpriseReadWorkspace';
+export default async function Page({params}:{params:Promise<{slug?:string[]}>}){return <EnterpriseReadWorkspace domain="assets" slug={(await params).slug}/>}

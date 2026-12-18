@@ -1,0 +1,1 @@
+Phase 18–22 SQL migrations define supply chain, billing, accounting, HR/payroll and assets/facilities tables. Read-only PostgreSQL catalog verification found all 19 sampled tables present and the custom `medicore_schema_migrations` ledger contains the Phase 18–22 entries. No rows were inserted or changed. See PHASE_12_FINAL_REPORT.md for remaining blockers.
