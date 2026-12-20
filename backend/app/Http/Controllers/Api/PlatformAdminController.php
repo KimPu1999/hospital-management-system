@@ -289,6 +289,30 @@ class PlatformAdminController
         ],'definitions'=>['active_users'=>'users with status=active and is_active=true','multiple_workspaces'=>'users with more than one tenant membership','mfa_enrolled'=>'MFA settings with confirmed_at and no disabled_at','recent_security_events'=>'security events created in the previous 24 hours']], 'meta'=>['scope'=>'platform','source'=>'postgresql','request_id'=>$request->header('X-Request-ID')]]);
     }
 
+    public function analyticsOverview(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        $now=CarbonCarbonImmutable::now('UTC');
+        try { $from=$request->filled('from') ? CarbonCarbonImmutable::parse($request->string('from')->toString())->utc() : $now->subDays(29)->startOfDay(); $to=$request->filled('to') ? CarbonCarbonImmutable::parse($request->string('to')->toString())->utc() : $now->endOfDay(); }
+        catch (\Throwable) { return $this->error('Analytics dates must be valid ISO-8601 values.','INVALID_ANALYTICS_DATE',422,$request); }
+        if ($from->greaterThan($to)) return $this->error('Analytics start date must not be after the end date.','INVALID_ANALYTICS_RANGE',422,$request);
+        if ($from->diffInDays($to) > 366) return $this->error('Analytics date range cannot exceed 366 days.','ANALYTICS_RANGE_TOO_LARGE',422,$request);
+        $metric = function(string $table, string $label, ?string $href=null) use ($from,$to): array {
+            if (!Schema::hasTable($table)) return ['status'=>'not_available','label'=>$label,'reason'=>'Source table '.$table.' is not configured.'];
+            $query=DB::table($table); $columns=Schema::getColumnListing($table); $total=(int)$query->count();
+            $created=(int)DB::table($table)->where('created_at','>=',$from)->where('created_at','<=',$to)->count();
+            $active=null; if(in_array('is_active',$columns,true)) $active=(int)DB::table($table)->where('is_active',true)->count(); else if(in_array('status',$columns,true)) $active=(int)DB::table($table)->where('status','active')->count();
+            return array_filter(['status'=>'available','label'=>$label,'total'=>$total,'created_in_period'=>$created,'active'=>$active,'href'=>$href],fn($v)=>$v!==null);
+        };
+        $statusMetric=function(string $table,string $label) use ($from,$to): array { if(!Schema::hasTable($table)) return ['status'=>'not_available','label'=>$label,'reason'=>'Source table '.$table.' is not configured.']; $columns=Schema::getColumnListing($table); if(!in_array('status',$columns,true)) return ['status'=>'not_available','label'=>$label,'reason'=>'Source table '.$table.' has no authoritative status column.']; return ['status'=>'available','label'=>$label,'by_status'=>DB::table($table)->select('status',DB::raw('count(*) as count'))->groupBy('status')->pluck('count','status'),'created_in_period'=>(int)DB::table($table)->whereBetween('created_at',[$from,$to])->count()]; };
+        $trend=function(string $table) use($from,$to): array { if(!Schema::hasTable($table)) return []; $rows=[]; for($day=$from->startOfDay();$day->lte($to);$day=$day->addDay()){ $next=$day->addDay(); $rows[]=['date'=>$day->toDateString(),'created'=>(int)DB::table($table)->where('created_at','>=',$day)->where('created_at','<',$next)->count()]; } return $rows; };
+        $onboarding=$statusMetric('tenant_applications','Onboarding applications');
+        $subscription=Schema::hasTable('tenant_subscriptions') ? ['status'=>'available','label'=>'Tenant subscriptions','by_status'=>DB::table('tenant_subscriptions')->select('status',DB::raw('count(*) as count'))->groupBy('status')->pluck('count','status')] : ['status'=>'not_available','label'=>'Tenant subscriptions','reason'=>'No authoritative SaaS subscription table is configured.'];
+        $financial=['status'=>'not_available','reason'=>'No platform SaaS invoice/payment ledger with approved recurring-revenue definitions is configured.'];
+        $usage=['status'=>'not_available','reason'=>'No privacy-preserving approved user/module activity telemetry is configured.'];
+        return response()->json(['success'=>true,'data'=>['metrics'=>['organizations'=>$metric('organizations','Organizations','/organizations'),'tenants'=>$metric('tenants','Tenants','/tenants'),'hospitals'=>$metric('hospitals','Hospitals','/hospitals'),'branches'=>$metric('branches','Branches','/branches'),'departments'=>$metric('departments','Departments','/departments'),'users'=>$metric('users','Users','/users'),'onboarding'=>$onboarding,'subscriptions'=>$subscription,'saas_financials'=>$financial,'usage'=>$usage,'support'=>['status'=>'not_available','reason'=>'Support ticket analytics source is not configured.'],'system_health'=>['status'=>'not_verified','reason'=>'Historical monitoring telemetry is not configured.']], 'trends'=>['tenants'=>$trend('tenants'),'hospitals'=>$trend('hospitals')], 'definitions'=>['total'=>'Current row count in the authoritative source table.','active'=>'Rows with is_active=true or status=active where the source defines that field.','created_in_period'=>'Rows whose created_at falls inside the selected UTC half-open reporting interval.','saas_financials'=>'SaaS recurring revenue, invoices and collections are separate from hospital patient billing and unavailable here.'], 'data_freshness'=>['status'=>'complete_for_available_metrics','generated_at'=>now()->toISOString(),'source_cutoff'=>now()->toISOString(),'timezone'=>'UTC']], 'meta'=>['scope'=>'platform','from'=>$from->toISOString(),'to'=>$to->toISOString(),'timezone'=>'UTC','request_id'=>$request->header('X-Request-ID')] ]);
+    }
+
     public function userDirectory(Request $request): JsonResponse
     {
         if (!$this->authorized($request)) return $this->forbidden($request);

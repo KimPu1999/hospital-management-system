@@ -1,0 +1,11 @@
+feature,status,evidence,blocker
+platform analytics overview,PASS,guarded API and source-backed counts,authenticated runtime test
+date range,PASS,ISO UTC and 366-day validation,boundary runtime tests
+organization tenant hospital trends,PASS,PostgreSQL created_at queries,runtime data verification
+subscription status distribution,PARTIAL,tenant_subscriptions source,lifecycle event history
+SaaS finance MRR ARR,NO-GO,no authoritative platform ledger,financial source and finance review
+DAU WAU MAU module adoption,NO-GO,no approved usage telemetry,event model and privacy review
+reports exports schedules,NO-GO,no report service,generation storage authorization stack
+tenant isolation,NOT VERIFIED,platform guard source,two-tenant negative tests
+browser E2E,BLOCKED,browser unavailable,browser automation
+production readiness,NO-GO,missing reporting infrastructure,full analytics/reporting implementation
