@@ -1,0 +1,8 @@
+feature,status,evidence,blocker
+platform dashboard aggregate,PASS,PlatformAdminController overview,authenticated runtime not verified
+my workspace boundary,PASS,workspace page and endpoint,task persistence unavailable
+financial analytics,NOT IMPLEMENTED,availability metadata,no SaaS ledger
+system health,NOT VERIFIED,availability metadata,no monitoring evidence
+browser E2E,BLOCKED,none,browser tooling unavailable
+production readiness,NO-GO,verification matrix,required evidence incomplete
+

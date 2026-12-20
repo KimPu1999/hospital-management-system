@@ -10,12 +10,12 @@ type NavGroup = {id: string; label: string; items: NavItem[]};
 type AuthData = {data?: {user?: {name?: string; email?: string}; roles?: string[]; permissions?: string[]; contexts?: Array<{id:string;name:string;slug:string}>}};
 
 const navGroups: NavGroup[] = [
-  {id: 'workspace', label: 'Workspace', items: [{id: 'dashboard', label: 'Overview', href: '/dashboard', icon: '▦'}]},
+  {id: 'workspace', label: 'Workspace', items: [{id: 'dashboard', label: 'Overview', href: '/dashboard', icon: '▦'}, {id: 'my-workspace', label: 'My workspace', href: '/workspace', icon: '☷'}]},
   {id: 'administration', label: 'Administration', items: [
     {id: 'tenants', label: 'Tenants', href: '/tenants', icon: '◫'}, {id: 'hospitals', label: 'Hospitals', href: '/hospitals', icon: '▥'}, {id: 'organizations', label: 'Organizations', href: '/organizations', icon: '◇'}, {id: 'applications', label: 'Applications', href: '/tenant-applications', icon: '✓'},
   ]},
 ];
-const labels: Record<string,string> = {dashboard: 'Overview', tenants: 'Tenants', hospitals: 'Hospitals', organizations: 'Organizations', 'tenant-applications': 'Tenant applications'};
+const labels: Record<string,string> = {dashboard: 'Overview', workspace: 'My workspace', tenants: 'Tenants', hospitals: 'Hospitals', organizations: 'Organizations', 'tenant-applications': 'Tenant applications'};
 
 export default function PlatformShell({children}:{children:React.ReactNode}) {
   const pathname = usePathname(); const router = useRouter();

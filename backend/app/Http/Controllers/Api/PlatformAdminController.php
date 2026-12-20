@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class PlatformAdminController
@@ -20,7 +21,7 @@ class PlatformAdminController
     public function index(Request $request, string $resource): JsonResponse
     {
         if (!$this->authorized($request)) return $this->forbidden($request);
-        if ($resource === 'dashboard') return response()->json(['success'=>true,'data'=>$this->dashboard(),'meta'=>['scope'=>'platform','request_id'=>$request->header('X-Request-ID')]]);
+        if ($resource === 'dashboard') return $this->overview($request);
         if ($resource === 'security-events') return $this->rows($request, DB::table('security_events')->orderByDesc('created_at'));
         if ($resource === 'audit-logs') return $this->rows($request, DB::table('audit_logs')->orderByDesc('created_at'));
         $definition = $this->definitions[$resource] ?? null;
@@ -42,6 +43,59 @@ class PlatformAdminController
             foreach ($rows as $row) $results->push(['id' => $row->id, 'type' => $type, 'label' => $row->{$column}, 'href' => $href]);
         }
         return response()->json(['success' => true, 'data' => $results->take(25)->values(), 'meta' => ['scope' => 'platform', 'request_id' => $request->header('X-Request-ID')]]);
+    }
+
+    public function overview(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        $end = now();
+        $start = $request->filled('from') ? $this->date($request->string('from')->toString(), $end->copy()->subDays(29)) : $end->copy()->subDays(29);
+        if ($request->filled('to')) $end = $this->date($request->string('to')->toString(), $end);
+        if ($start->greaterThanOrEqualTo($end)) return $this->error('The dashboard date range must have an end after its start.', 'INVALID_DATE_RANGE', 422, $request);
+        $metrics = [
+            'organizations' => $this->countMetric('organizations', 'organizations', '/organizations'),
+            'tenants' => $this->tenantMetrics(),
+            'hospitals' => $this->countMetric('hospitals', 'hospitals', '/hospitals'),
+            'branches' => $this->countMetric('branches', 'branches', null),
+            'departments' => $this->countMetric('departments', 'departments', null),
+            'subscriptions' => $this->subscriptionMetrics(),
+            'onboarding' => $this->onboardingMetrics(),
+            'support' => $this->supportMetrics(),
+            'security' => $this->securityMetrics(),
+        ];
+        $activities = Schema::hasTable('audit_logs')
+            ? DB::table('audit_logs')->orderByDesc('created_at')->limit(8)->get(['id','action','resource_type','resource_id','created_at'])
+            : collect();
+        return response()->json(['success'=>true,'data'=>[
+            'metrics'=>$metrics,
+            'recent_activities'=>$activities,
+            'data_freshness'=>['generated_at'=>now()->toISOString(),'timezone'=>'UTC','source'=>'postgresql'],
+            'widget_availability'=>[
+                'financial'=>['status'=>'not_available','reason'=>'No authoritative SaaS billing ledger is configured.'],
+                'module_adoption'=>['status'=>'not_available','reason'=>'No privacy-preserving usage telemetry table is configured.'],
+                'system_health'=>['status'=>'not_verified','reason'=>'Health probes require a configured monitoring workflow.'],
+            ],
+        ],'meta'=>['scope'=>'platform','from'=>$start->toISOString(),'to'=>$end->toISOString(),'timezone'=>'Asia/Yangon','request_id'=>$request->header('X-Request-ID')]]);
+    }
+
+    public function workspaceOverview(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        $activities = Schema::hasTable('audit_logs')
+            ? DB::table('audit_logs')->where('actor_id', optional($request->user())->getAuthIdentifier())->orderByDesc('created_at')->limit(10)->get(['id','action','resource_type','resource_id','created_at'])
+            : collect();
+        return response()->json(['success'=>true,'data'=>[
+            'tasks'=>['status'=>'not_available','reason'=>'Platform ordinary task persistence is not configured.'],
+            'approvals'=>['status'=>'not_available','reason'=>'No platform approval assignment source is configured.'],
+            'schedule'=>['status'=>'not_available','reason'=>'No platform schedule source is configured.'],
+            'recent_activity'=>$activities,
+            'quick_actions'=>[
+                ['label'=>'Create organization','href'=>'/organizations'],
+                ['label'=>'Register hospital','href'=>'/hospitals'],
+                ['label'=>'Review tenants','href'=>'/tenants'],
+                ['label'=>'Review applications','href'=>'/tenant-applications'],
+            ],
+        ],'meta'=>['scope'=>'platform','request_id'=>$request->header('X-Request-ID')]]);
     }
 
     public function store(Request $request, string $resource): JsonResponse
@@ -93,7 +147,54 @@ class PlatformAdminController
 
     private function dashboard(): array
     {
-        return ['total_tenants'=>(int)DB::table('tenants')->count(),'active_tenants'=>(int)DB::table('tenants')->where('is_active',true)->count(),'pending_tenants'=>(int)DB::table('tenants')->whereIn('status',['pending','onboarding'])->count(),'suspended_tenants'=>(int)DB::table('tenants')->where('status','suspended')->count(),'organizations'=>(int)DB::table('organizations')->count(),'hospitals'=>(int)DB::table('hospitals')->count(),'branches'=>(int)DB::table('branches')->count(),'active_subscriptions'=>(int)DB::table('tenant_subscriptions')->where('status','active')->count(),'trial_subscriptions'=>(int)DB::table('tenant_subscriptions')->where('status','trial')->count(),'pending_applications'=>(int)DB::table('tenant_applications')->whereIn('status',['submitted','under_review'])->count(),'open_support_tickets'=>(int)DB::table('support_tickets')->whereIn('status',['open','pending','in_progress'])->count(),'active_incidents'=>(int)DB::table('reliability_incidents')->whereIn('status',['open','investigating'])->count(),'security_alerts'=>(int)DB::table('security_events')->whereIn('outcome',['failure','denied'])->where('created_at','>=',now()->subDay())->count()];
+        return [];
+    }
+
+    private function countMetric(string $table, string $label, ?string $href): array
+    {
+        if (!Schema::hasTable($table)) return ['status'=>'not_available','label'=>$label,'reason'=>"{$table} table is not configured."];
+        return ['status'=>'available','label'=>$label,'value'=>(int)DB::table($table)->count(),'href'=>$href];
+    }
+
+    private function tenantMetrics(): array
+    {
+        if (!Schema::hasTable('tenants')) return ['status'=>'not_available','reason'=>'tenants table is not configured.'];
+        $base = DB::table('tenants');
+        $metric = ['status'=>'available','total'=>(int)$base->count(),'active'=>(int)$base->where('is_active',true)->count()];
+        if (in_array('status', Schema::getColumnListing('tenants'), true)) {
+            $metric['by_status'] = $base->select('status', DB::raw('count(*) as count'))->groupBy('status')->pluck('count','status');
+        }
+        return $metric + ['href'=>'/tenants'];
+    }
+
+    private function subscriptionMetrics(): array
+    {
+        if (!Schema::hasTable('tenant_subscriptions')) return ['status'=>'not_available','reason'=>'No authoritative subscription table is configured.'];
+        return ['status'=>'available','by_status'=>DB::table('tenant_subscriptions')->select('status', DB::raw('count(*) as count'))->groupBy('status')->pluck('count','status'),'href'=>'/tenants','note'=>'Counts only; MRR/ARR require a versioned billing ledger.'];
+    }
+
+    private function onboardingMetrics(): array
+    {
+        $table = Schema::hasTable('onboarding_requests') ? 'onboarding_requests' : (Schema::hasTable('tenant_applications') ? 'tenant_applications' : null);
+        if (!$table) return ['status'=>'not_available','reason'=>'No onboarding workflow table is configured.'];
+        return ['status'=>'available','by_status'=>DB::table($table)->select('status', DB::raw('count(*) as count'))->groupBy('status')->pluck('count','status'),'source'=>$table];
+    }
+
+    private function supportMetrics(): array
+    {
+        if (!Schema::hasTable('support_tickets')) return ['status'=>'not_available','reason'=>'Support ticket service is not configured.'];
+        return ['status'=>'available','by_status'=>DB::table('support_tickets')->select('status', DB::raw('count(*) as count'))->groupBy('status')->pluck('count','status')];
+    }
+
+    private function securityMetrics(): array
+    {
+        if (!Schema::hasTable('security_events')) return ['status'=>'not_available','reason'=>'Security event table is not configured.'];
+        return ['status'=>'available','last_24_hours'=>(int)DB::table('security_events')->whereIn('outcome',['failure','denied'])->where('created_at','>=',now()->subDay())->count()];
+    }
+
+    private function date(string $value, $fallback)
+    {
+        try { return \Carbon\CarbonImmutable::parse($value); } catch (\Throwable) { return $fallback; }
     }
 
     private function authorized(Request $request): bool { $user=$request->user(); return $user && DB::table('user_role_assignments as ura')->join('roles as r','r.id','=','ura.role_id')->where('ura.user_id',$user->getAuthIdentifier())->where('r.name','platform_administrator')->exists(); }
