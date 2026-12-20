@@ -1,0 +1,7 @@
+feature,status,evidence,remaining_blocker
+Laravel liveness,PASS,/api/v1/health HTTP 200,none
+Laravel readiness,PASS,/api/v1/ready HTTP 200 with database=true redis=true,other dependencies not included
+System Health UI,PASS,/system-health HTTP 200 and clean build,browser not verified
+PostgreSQL and Redis probes,PASS,live readiness checks,no historical telemetry
+Queue scheduler Reverb storage,NOT_IMPLEMENTED,explicit boundary states,missing collectors/probes
+Alerts incidents backups,NOT_IMPLEMENTED,explicit boundary states,missing workflows/evidence

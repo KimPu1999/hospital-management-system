@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -104,6 +105,51 @@ class PlatformAdminController
             'announcements'=>['status'=>'not_available','reason'=>'No platform announcement audience, scheduling or acknowledgment service is configured.'],
             'maintenance'=>['status'=>'not_available','reason'=>'No maintenance notice calendar or continuity workflow is configured.'],
         ],'meta'=>['scope'=>'platform','source'=>'postgresql_schema_guarded_counts','request_id'=>$request->header('X-Request-ID')] ]);
+    }
+
+    public function systemOverview(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        $now = microtime(true);
+        $database = ['status'=>'unavailable','latency_ms'=>null,'reason'=>'PostgreSQL probe failed.'];
+        try { DB::select('select 1'); $database = ['status'=>'healthy','latency_ms'=>round((microtime(true)-$now)*1000,2),'source'=>'postgresql select 1']; }
+        catch (\Throwable $exception) { report($exception); }
+        $now = microtime(true);
+        $redis = ['status'=>'unavailable','latency_ms'=>null,'reason'=>'Redis probe failed.'];
+        try { $pong = Redis::connection('default')->ping(); $redis = ['status'=>$pong !== false?'healthy':'unavailable','latency_ms'=>round((microtime(true)-$now)*1000,2),'source'=>'redis ping']; }
+        catch (\Throwable $exception) { report($exception); }
+
+        $queueConnection = (string) config('queue.default', 'unknown');
+        $queue = ['status'=>'not_configured','connection'=>$queueConnection,'pending'=>null,'failed'=>null,'reason'=>'Queue depth is not exposed for the configured driver.'];
+        if ($queueConnection === 'database' && Schema::hasTable('jobs')) {
+            $queue = ['status'=>'healthy','connection'=>$queueConnection,'pending'=>(int)DB::table('jobs')->whereNull('reserved_at')->where('available_at','<=',now()->timestamp)->count(),'failed'=>Schema::hasTable('failed_jobs')?(int)DB::table('failed_jobs')->count():null,'source'=>'postgresql queue tables'];
+        }
+        $root = base_path();
+        $diskTotal = @disk_total_space($root); $diskFree = @disk_free_space($root);
+        $host = ['status'=>'not_available','load_average'=>null,'disk'=>['total_bytes'=>null,'free_bytes'=>null,'used_percent'=>null],'reason'=>'Host metrics are not collected by an independent collector.'];
+        if (function_exists('sys_getloadavg') || ($diskTotal !== false && $diskFree !== false)) {
+            $usedPercent = ($diskTotal > 0 && $diskFree !== false) ? round((1-($diskFree/$diskTotal))*100,2) : null;
+            $host = ['status'=>'available','load_average'=>function_exists('sys_getloadavg')?array_map(fn($value)=>round((float)$value,2),sys_getloadavg()):null,'disk'=>['total_bytes'=>$diskTotal===false?null:$diskTotal,'free_bytes'=>$diskFree===false?null:$diskFree,'used_percent'=>$usedPercent],'reason'=>'Native host readings; not a replacement for independent production monitoring.'];
+        }
+        $services = [
+            ['id'=>'medicore-api','name'=>'Laravel API','type'=>'application','criticality'=>'required','status'=>'healthy','source'=>'authenticated platform request'],
+            ['id'=>'postgresql','name'=>'PostgreSQL','type'=>'database','criticality'=>'required'] + $database,
+            ['id'=>'redis','name'=>'Redis','type'=>'cache/queue','criticality'=>'required'] + $redis,
+            ['id'=>'queue','name'=>'Queue workers','type'=>'background-processing','criticality'=>'required'] + $queue,
+            ['id'=>'scheduler','name'=>'Laravel scheduler','type'=>'background-processing','criticality'=>'required','status'=>'not_configured','reason'=>'No scheduler heartbeat source is configured.'],
+            ['id'=>'reverb','name'=>'Laravel Reverb','type'=>'realtime','criticality'=>'optional','status'=>'not_verified','reason'=>'No WebSocket handshake or synthetic event probe was executed.'],
+            ['id'=>'storage','name'=>'Private storage','type'=>'object-storage','criticality'=>'optional','status'=>'not_verified','driver'=>(string)config('filesystems.default','unknown'),'reason'=>'No isolated storage probe was executed.'],
+        ];
+        $critical = collect($services)->where('criticality','required')->pluck('status');
+        $overall = $critical->contains('unavailable') ? 'unavailable' : ($critical->contains(fn($status)=>in_array($status,['not_configured','not_verified','stale'],true)) ? 'degraded' : 'healthy');
+        return response()->json(['success'=>true,'data'=>[
+            'status'=>$overall,
+            'services'=>$services,
+            'host'=>$host,
+            'dependencies'=>['alerts'=>['status'=>'not_configured','reason'=>'No alert evaluator is configured.'],'incidents'=>['status'=>'not_configured','reason'=>'No incident workflow is configured.'],'backups'=>['status'=>'not_verified','reason'=>'Backup metadata exists, but no verified backup observation is available.']],
+            'freshness'=>['status'=>'live_probe','observed_at'=>now()->toISOString(),'max_age_seconds'=>0],
+            'safety'=>['mode'=>'read_only','message'=>'This overview performs bounded read-only probes. It cannot restart services, execute SQL, run shell commands, retry jobs or restore backups.'],
+        ],'meta'=>['scope'=>'platform','source'=>'bounded_runtime_probes','request_id'=>$request->header('X-Request-ID')] ]);
     }
 
     public function workspaceOverview(Request $request): JsonResponse
