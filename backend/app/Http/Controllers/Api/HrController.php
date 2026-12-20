@@ -12,6 +12,10 @@ class HrController
 
     public function index(Request $request, string $resource): JsonResponse
     {
+        if (in_array($resource, ['hr/dashboard', 'hr/attendance/dashboard', 'hr/payroll/dashboard'], true)) {
+            $result = $this->reader->dashboard($request, 'hr');
+            return $result['status'] === 200 ? response()->json(['success'=>true,'data'=>$result['data'],'meta'=>['source'=>'postgresql','request_id'=>$request->header('X-Request-ID')]]) : response()->json(['success'=>false,'message'=>$result['message'],'code'=>$result['code']], $result['status']);
+        }
         $result = $this->reader->paginate($request, $resource);
         if ($result['status'] !== 200) return response()->json(['success'=>false,'message'=>$result['message'],'code'=>$result['code'],'request_id'=>$request->header('X-Request-ID')], $result['status']);
         $rows = $result['rows'];
@@ -19,7 +23,8 @@ class HrController
     }
     public function store(Request $request, string $resource): JsonResponse
     {
-        return response()->json(['success'=>false,'message'=>"{$resource} requires a configured, tenant-scoped HR service and authorized workflow. No employee, attendance, roster, leave, salary, payroll, or financial event was created.",'code'=>'HR_SERVICE_NOT_CONFIGURED','request_id'=>$request->header('X-Request-ID')],503);
+        $result = $this->reader->create($request, $resource);
+        return $result['status'] === 201 ? response()->json(['success'=>true,'message'=>"{$resource} created",'data'=>$result['row']], 201) : response()->json(['success'=>false,'message'=>$result['message'],'code'=>$result['code'],'request_id'=>$request->header('X-Request-ID')], $result['status']);
     }
     public function show(Request $request, string $resource, string $id): JsonResponse
     {

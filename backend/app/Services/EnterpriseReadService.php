@@ -5,8 +5,9 @@ namespace App\Services;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
-/** Read-only enterprise catalog access. Financial, payroll, inventory and asset writes remain separate workflows. */
+/** Tenant-scoped enterprise catalog access and governed master-data creation. */
 class EnterpriseReadService
 {
     public function __construct(private readonly TenantContext $tenantContext) {}
@@ -49,6 +50,61 @@ class EnterpriseReadService
         if (($definition['workspace'] ?? false) && is_string($request->attributes->get('hospital_id'))) $query->where('hospital_id', $request->attributes->get('hospital_id'));
         $row = $query->first($definition['columns']);
         return $row === null ? ['status' => 404, 'message' => "{$resource} record is not available.", 'code' => 'NOT_FOUND'] : ['status' => 200, 'definition' => $definition, 'row' => $row];
+    }
+
+    /** Create only governed master data; transactional writes remain behind approval workflows. */
+    public function create(Request $request, string $resource): array
+    {
+        $tenant = $this->tenantContext->id($request);
+        if ($tenant === null) return ['status' => 403, 'message' => 'Authorized tenant context is required.', 'code' => 'WORKSPACE_CONTEXT_REQUIRED'];
+        $definition = $this->writeDefinitions()[$resource] ?? null;
+        if ($definition === null) return ['status' => 503, 'message' => "{$resource} requires an approved transactional workflow; no record was created.", 'code' => 'ENTERPRISE_WRITE_NOT_CONFIGURED'];
+        $values = $request->only($definition['fields']);
+        foreach ($definition['required'] as $field) {
+            if (!array_key_exists($field, $values) || $values[$field] === null || $values[$field] === '') return ['status' => 422, 'message' => "The {$field} field is required.", 'code' => 'VALIDATION_ERROR'];
+        }
+        if (array_key_exists('status', $values) && !in_array($values['status'], ['draft', 'active', 'inactive'], true)) return ['status' => 422, 'message' => 'New master records may only start in draft, active or inactive status.', 'code' => 'INVALID_STATUS'];
+        try {
+            $id = (string) Str::uuid();
+            DB::transaction(fn () => DB::table($definition['table'])->insert(['id' => $id, 'tenant_id' => $tenant] + $values));
+            return ['status' => 201, 'row' => DB::table($definition['table'])->where('tenant_id', $tenant)->where('id', $id)->first()];
+        } catch (\Illuminate\Database\QueryException $exception) {
+            $duplicate = str_contains(strtolower($exception->getMessage()), 'duplicate') || str_contains(strtolower($exception->getMessage()), 'unique');
+            return ['status' => $duplicate ? 409 : 422, 'message' => $duplicate ? 'A record with the same tenant-scoped identifier already exists.' : 'The record could not be created.', 'code' => $duplicate ? 'DUPLICATE_RECORD' : 'DATABASE_VALIDATION_ERROR'];
+        }
+    }
+
+    /** Return database aggregates only; missing data is represented as zero. */
+    public function dashboard(Request $request, string $domain): array
+    {
+        $tenant = $this->tenantContext->id($request);
+        if ($tenant === null) return ['status' => 403, 'message' => 'Authorized tenant context is required.', 'code' => 'WORKSPACE_CONTEXT_REQUIRED'];
+        $count = fn (string $table, array $where = []) => (int) DB::table($table)->where('tenant_id', $tenant)->where($where)->count();
+        $sum = fn (string $table, string $column, array $where = []) => (string) (DB::table($table)->where('tenant_id', $tenant)->where($where)->sum($column) ?? '0');
+        $data = match ($domain) {
+            'billing' => ['total_billed' => $sum('patient_invoices', 'total_amount', ['status' => 'issued']), 'payments_received' => $sum('payment_transactions', 'amount', ['status' => 'verified']), 'unpaid_invoices' => $count('patient_invoices', ['status' => 'issued']), 'partially_paid_invoices' => $count('patient_invoices', ['status' => 'partially_paid']), 'pending_refunds' => $count('refund_requests', ['status' => 'requested']), 'insurance_receivables' => $sum('insurance_claims', 'amount', ['status' => 'submitted'])],
+            'finance' => ['posted_journals' => $count('accounting_journal_entries', ['status' => 'posted']), 'ledger_debits' => $sum('accounting_ledger_entries', 'debit_amount'), 'ledger_credits' => $sum('accounting_ledger_entries', 'credit_amount'), 'open_periods' => $count('accounting_periods', ['status' => 'open']), 'accounts' => $count('accounting_accounts', ['status' => 'active'])],
+            'hr' => ['employees' => $count('employees'), 'active_employees' => $count('employees', ['employment_status' => 'active']), 'attendance_records' => $count('attendance_daily_records'), 'open_leave_requests' => $count('employee_leave_requests', ['status' => 'requested']), 'payroll_runs' => $count('payroll_runs')],
+            'inventory' => ['active_items' => $count('inventory_items', ['status' => 'active']), 'on_hand_quantity' => $sum('inventory_balance_projections', 'on_hand_quantity'), 'available_quantity' => $sum('inventory_balance_projections', 'available_quantity'), 'low_stock_items' => $count('inventory_reorder_policies', ['status' => 'active']), 'pending_receipts' => $count('goods_receipts', ['status' => 'draft']), 'expired_lots' => (int) DB::table('inventory_lots')->where('tenant_id', $tenant)->where('expiry_at', '<', now())->count()],
+            default => null,
+        };
+        return $data === null ? ['status' => 404, 'message' => 'Dashboard is not available for this domain.', 'code' => 'DASHBOARD_NOT_FOUND'] : ['status' => 200, 'data' => $data];
+    }
+
+    private function writeDefinitions(): array
+    {
+        return [
+            'inventory/items' => ['table' => 'inventory_items', 'fields' => ['code','name','category_id','item_type_id','base_unit_id','clinical_link_reference','tracking_policy','status'], 'required' => ['code','name']],
+            'suppliers' => ['table' => 'suppliers', 'fields' => ['supplier_number','legal_name','status','verification_status'], 'required' => ['supplier_number','legal_name']],
+            'warehouses' => ['table' => 'warehouses', 'fields' => ['hospital_id','branch_id','code','name','warehouse_type','status'], 'required' => ['code','name']],
+            'billing/services' => ['table' => 'billing_services', 'fields' => ['category_id','code','english_name','myanmar_name','billing_unit','trigger_reference','status'], 'required' => ['code','english_name']],
+            'billing/price-lists' => ['table' => 'billing_price_lists', 'fields' => ['code','name','currency','status'], 'required' => ['code','name','currency']],
+            'insurance/providers' => ['table' => 'insurance_providers', 'fields' => ['code','name','status','verification_status'], 'required' => ['code','name']],
+            'finance/entities' => ['table' => 'accounting_entities', 'fields' => ['code','legal_name','functional_currency','status'], 'required' => ['code','legal_name','functional_currency']],
+            'finance/books' => ['table' => 'accounting_books', 'fields' => ['entity_id','code','name','status'], 'required' => ['entity_id','code','name']],
+            'finance/accounts' => ['table' => 'accounting_accounts', 'fields' => ['book_id','group_id','code','name','account_class','normal_balance','status'], 'required' => ['book_id','code','name','account_class','normal_balance']],
+            'hr/employees' => ['table' => 'employees', 'fields' => ['employee_number','user_id','practitioner_id','english_name','myanmar_name','preferred_name','employment_status','joining_date','department_reference','position_id','primary_hospital_id','primary_branch_id','status'], 'required' => ['employee_number','english_name']],
+        ];
     }
 
     private function definitions(): array

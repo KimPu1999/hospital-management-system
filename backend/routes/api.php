@@ -91,6 +91,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/registration-dashboard', fn()=>response()->json(['success'=>true,'data'=>[]]));
         Route::get('/appointments', [AppointmentController::class, 'index']);
         Route::post('/appointments', [AppointmentController::class, 'store']);
+        Route::patch('/appointments/{id}', [AppointmentController::class, 'update'])->whereUuid('id');
         Route::get('/appointments/{id}', [AppointmentController::class, 'show'])->whereUuid('id');
         Route::post('/appointments/{id}/confirm', fn ($request, $id) => app(AppointmentController::class)->transition($request, $id, 'confirmed'))->whereUuid('id');
         Route::post('/appointments/{id}/cancel', fn ($request, $id) => app(AppointmentController::class)->transition($request, $id, 'cancelled'))->whereUuid('id');
@@ -103,8 +104,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/appointment-calendar', fn()=>response()->json(['success'=>true,'data'=>[]]));
         Route::get('/public/practitioners', fn()=>response()->json(['success'=>true,'data'=>[]]));
         Route::get('/public/appointment-availability', fn()=>response()->json(['success'=>true,'data'=>['slots'=>[]]]));
-        Route::get('/queues/{id}/entries', fn()=>response()->json(['success'=>true,'data'=>[]]));
-        Route::post('/queues/{id}/call-next', fn()=>response()->json(['success'=>false,'message'=>'Queue engine requires the configured scheduling service.','code'=>'SCHEDULING_SERVICE_NOT_CONFIGURED'],503));
+        Route::get('/queues/{id}/entries', [SchedulingController::class, 'queueEntries'])->whereUuid('id');
+        Route::post('/queues/{id}/entries', [SchedulingController::class, 'issueEntry'])->whereUuid('id');
+        Route::post('/queues/{id}/call-next', [SchedulingController::class, 'callNext'])->whereUuid('id');
         Route::get('/encounters', [ClinicalController::class, 'index'])->defaults('resource','encounters');
         Route::post('/encounters', [ClinicalController::class, 'store'])->defaults('resource','encounters');
         Route::get('/encounters/{id}', [ClinicalController::class, 'show']);

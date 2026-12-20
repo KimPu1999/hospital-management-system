@@ -11,7 +11,7 @@ type Screen={title:string;eyebrow:string;description:string;resource:string;endp
 
 const screens:Record<Domain,Record<string,Screen>>={
   revenue:{
-    billing:{title:'Hospital Billing',eyebrow:'REVENUE CYCLE',description:'Service pricing, charge capture, billing accounts, estimates, packages, invoices and financial assistance.',resource:'billing records',endpoint:null},
+    billing:{title:'Hospital Billing',eyebrow:'REVENUE CYCLE',description:'Database-backed billing aggregates and governed revenue-cycle records.',resource:'billing records',endpoint:'/billing/dashboard'},
     services:{title:'Service Catalog',eyebrow:'REVENUE CYCLE',description:'Tenant-scoped billing services and governed service identity.',resource:'billing services',endpoint:'/billing/services'},
     'price-lists':{title:'Price Lists',eyebrow:'REVENUE CYCLE',description:'Approved price-list records and effective-date boundaries.',resource:'price lists',endpoint:'/billing/price-lists'},
     accounts:{title:'Billing Accounts',eyebrow:'REVENUE CYCLE',description:'Tenant-scoped patient billing account records.',resource:'billing accounts',endpoint:'/billing/accounts'},
@@ -21,7 +21,7 @@ const screens:Record<Domain,Record<string,Screen>>={
     claims:{title:'Insurance Claims',eyebrow:'INSURANCE SERVICES',description:'Claim records without adjudication or settlement decisions.',resource:'insurance claims',endpoint:'/insurance/claims'},
   },
   finance:{
-    finance:{title:'Enterprise Finance',eyebrow:'FINANCE CONTROL',description:'Multi-entity accounting, books, journals, ledger and reconciliation boundaries.',resource:'finance records',endpoint:null},
+    finance:{title:'Enterprise Finance',eyebrow:'FINANCE CONTROL',description:'Database-backed posted-ledger and accounting-period aggregates.',resource:'finance records',endpoint:'/finance/dashboard'},
     entities:{title:'Accounting Entities',eyebrow:'FINANCE CONTROL',description:'Tenant-scoped legal accounting entities.',resource:'accounting entities',endpoint:'/finance/entities'},
     books:{title:'Accounting Books',eyebrow:'GENERAL ACCOUNTING',description:'Accounting books attached to authorized entities.',resource:'accounting books',endpoint:'/finance/books'},
     accounts:{title:'Chart of Accounts',eyebrow:'GENERAL ACCOUNTING',description:'Account master records without posting or balance changes.',resource:'accounts',endpoint:'/finance/accounts'},
@@ -30,7 +30,7 @@ const screens:Record<Domain,Record<string,Screen>>={
     'general-ledger':{title:'General Ledger',eyebrow:'GENERAL ACCOUNTING',description:'Ledger rows are shown only from tenant-scoped PostgreSQL records.',resource:'ledger entries',endpoint:'/finance/general-ledger'},
   },
   hr:{
-    hr:{title:'Human Resources',eyebrow:'WORKFORCE MANAGEMENT',description:'Employee, attendance, roster, leave and payroll boundaries.',resource:'HR records',endpoint:null},
+    hr:{title:'Human Resources',eyebrow:'WORKFORCE MANAGEMENT',description:'Database-backed workforce, attendance, leave and payroll aggregates.',resource:'HR records',endpoint:'/hr/dashboard'},
     employees:{title:'Employee Master',eyebrow:'EMPLOYEE MANAGEMENT',description:'Tenant-scoped employee identity and employment status without salary or banking data.',resource:'employee records',endpoint:'/hr/employees'},
     attendance:{title:'Attendance',eyebrow:'ATTENDANCE',description:'Attendance daily records without device ingestion or correction actions.',resource:'attendance records',endpoint:'/hr/attendance'},
     shifts:{title:'Shift Templates',eyebrow:'WORKFORCE SCHEDULING',description:'Configured shift templates without roster publication.',resource:'shift templates',endpoint:'/hr/shifts'},

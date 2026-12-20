@@ -12,6 +12,10 @@ class SupplyChainController
 
     public function index(Request $request, string $resource): JsonResponse
     {
+        if ($resource === 'inventory/dashboard' || $resource === 'procurement/dashboard') {
+            $result = $this->reader->dashboard($request, 'inventory');
+            return $result['status'] === 200 ? response()->json(['success'=>true,'data'=>$result['data'],'meta'=>['source'=>'postgresql','request_id'=>$request->header('X-Request-ID')]]) : response()->json(['success'=>false,'message'=>$result['message'],'code'=>$result['code']], $result['status']);
+        }
         $result = $this->reader->paginate($request, $resource);
         if ($result['status'] !== 200) return response()->json(['success'=>false,'message'=>$result['message'],'code'=>$result['code'],'request_id'=>$request->header('X-Request-ID')], $result['status']);
         $rows = $result['rows'];
@@ -19,7 +23,8 @@ class SupplyChainController
     }
     public function store(Request $request, string $resource): JsonResponse
     {
-        return response()->json(['success'=>false,'message'=>"{$resource} requires a configured, tenant-scoped supply-chain service and authorized workflow. No inventory balance, ledger entry, procurement, supplier approval, receipt, or financial posting was created.",'code'=>'SUPPLY_CHAIN_SERVICE_NOT_CONFIGURED','request_id'=>$request->header('X-Request-ID')],503);
+        $result = $this->reader->create($request, $resource);
+        return $result['status'] === 201 ? response()->json(['success'=>true,'message'=>"{$resource} created",'data'=>$result['row']], 201) : response()->json(['success'=>false,'message'=>$result['message'],'code'=>$result['code'],'request_id'=>$request->header('X-Request-ID')], $result['status']);
     }
     public function show(Request $request, string $resource, string $id): JsonResponse
     {
