@@ -1,1 +1,2 @@
-export default function Hospitals(){return <main className="admin-content"><div className="admin-card"><h1>Hospitals</h1><p className="muted">Hospital records will appear from authorized platform API data.</p></div></main>}
+import PlatformDataPage from '../../components/PlatformDataPage';
+export default function Hospitals(){return <PlatformDataPage resource="hospitals" title="Hospitals" description="Hospital records across authorized tenants and organizations."/>}

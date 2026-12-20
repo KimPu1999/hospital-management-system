@@ -1,1 +1,1 @@
-{"version":2,"defects":[],"times":{"Tests\\Feature\\FoundationHealthTest::test_laravel_application_can_respond_to_health_route":0.085}}
+{"version":2,"defects":[],"times":{"Tests\\Feature\\FoundationHealthTest::test_laravel_application_can_respond_to_health_route":0.041}}

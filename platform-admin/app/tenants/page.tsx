@@ -1,1 +1,2 @@
-export default function Tenants(){return <main className="admin-content"><div className="admin-card"><h1>Tenants</h1><p className="muted">Tenant lifecycle is tenant-scoped and audited. No live tenant records are connected.</p></div></main>}
+import PlatformDataPage from '../../components/PlatformDataPage';
+export default function Tenants(){return <PlatformDataPage resource="tenants" title="Tenants" description="Platform-scoped tenant lifecycle records with audited access."/>}

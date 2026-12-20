@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\ReliabilityController;
 use App\Http\Controllers\Api\ProductionController;
 use App\Http\Controllers\Api\StoredFileController;
 use App\Http\Controllers\Api\TenantContextController;
+use App\Http\Controllers\Api\PlatformAdminController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -40,6 +41,15 @@ Route::prefix('v1')->group(function () {
     Route::post('/auth/login', [AuthController::class, 'login']);
     Route::middleware('auth:sanctum')->get('/auth/contexts', [TenantContextController::class, 'index']);
     Route::middleware('auth:sanctum')->post('/auth/contexts/select', [TenantContextController::class, 'select']);
+    Route::middleware('auth:sanctum')->group(function () {
+        foreach (['dashboard','tenants','organizations','hospitals','branches','security-events','audit-logs'] as $resource) {
+            Route::get('/platform/'.$resource, [PlatformAdminController::class, 'index'])->defaults('resource', $resource);
+            if (in_array($resource, ['tenants','organizations','hospitals','branches'], true)) {
+                Route::post('/platform/'.$resource, [PlatformAdminController::class, 'store'])->defaults('resource', $resource);
+                Route::get('/platform/'.$resource.'/{id}', [PlatformAdminController::class, 'show'])->defaults('resource', $resource)->whereUuid('id');
+            }
+        }
+    });
     foreach (['register','login','logout','verify','resend-verification','forgot-password','reset-password','mfa/setup','mfa/confirm','mfa/challenge','mfa/recovery','reauthenticate'] as $action) {
         Route::post('/patient/auth/'.$action, [PatientPortalController::class, 'auth'])->defaults('action',$action);
     }

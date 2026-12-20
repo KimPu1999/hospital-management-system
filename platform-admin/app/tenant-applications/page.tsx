@@ -1,1 +1,2 @@
-import Link from 'next/link';export default function Applications(){return <main className="admin-content"><div className="admin-card"><h1>Tenant applications</h1><p className="muted">Review onboarding submissions without treating approval as regulatory certification.</p><p className="muted">No applications are available from the connected platform API.</p><Link href="/dashboard">← Back to dashboard</Link></div></main>}
+import PlatformDataPage from '../../components/PlatformDataPage';
+export default function Applications(){return <PlatformDataPage resource="tenant-applications" title="Tenant applications" description="Review onboarding submissions without treating approval as regulatory certification."/>}

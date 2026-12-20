@@ -1,1 +1,2 @@
-export default function Organizations(){return <main className="admin-content"><div className="admin-card"><h1>Organizations</h1><p className="muted">Organization records will appear from authorized platform API data.</p></div></main>}
+import PlatformDataPage from '../../components/PlatformDataPage';
+export default function Organizations(){return <PlatformDataPage resource="organizations" title="Organizations" description="Hospital group and organization records in the platform control plane."/>}
