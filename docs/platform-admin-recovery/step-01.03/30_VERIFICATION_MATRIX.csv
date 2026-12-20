@@ -1,0 +1,16 @@
+Component,Feature,Status,Evidence
+Shell,Protected shell,PASS,Source and production build
+Header,Fixed responsive header,PASS,Source and production build
+Sidebar,Collapse persistence,PASS,Source and production build
+Sidebar,Mobile drawer,NOT VERIFIED,Browser unavailable
+Navigation,Typed registry,PASS,Source and build
+Navigation,Active route aria-current,PASS,Source inspection
+Breadcrumbs,Path-derived labels,PASS,Source inspection
+Search,Backend authorization,PASS,Unauthenticated HTTP 401
+Search,Authenticated results,NOT VERIFIED,No authorized session
+Workspace,Authorized context display,PARTIAL,Auth context source
+Notifications,Actual records,NOT IMPLEMENTED,Truthful unavailable UI
+Profile,Server logout,NOT VERIFIED,No valid account session
+Footer,Version/support footer,PASS,Source and build
+Localization,English/Myanmar toggle,PARTIAL,Local preference only
+Theme,Light/dark/system toggle,PARTIAL,Full contrast unverified

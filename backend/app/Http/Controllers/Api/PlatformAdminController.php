@@ -31,6 +31,19 @@ class PlatformAdminController
         return $this->rows($request, $query);
     }
 
+    public function search(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        $term = trim((string) $request->string('q'));
+        if ($term === '') return response()->json(['success' => true, 'data' => []]);
+        $needle = '%'.$term.'%'; $results = collect();
+        foreach ([['tenants','Tenant','name','/tenants'],['organizations','Organization','name','/organizations'],['hospitals','Hospital','name','/hospitals'],['branches','Branch','name',null]] as [$table,$type,$column,$href]) {
+            $rows = DB::table($table)->where($column, 'ilike', $needle)->limit(8)->get(['id', $column]);
+            foreach ($rows as $row) $results->push(['id' => $row->id, 'type' => $type, 'label' => $row->{$column}, 'href' => $href]);
+        }
+        return response()->json(['success' => true, 'data' => $results->take(25)->values(), 'meta' => ['scope' => 'platform', 'request_id' => $request->header('X-Request-ID')]]);
+    }
+
     public function store(Request $request, string $resource): JsonResponse
     {
         if (!$this->authorized($request)) return $this->forbidden($request);

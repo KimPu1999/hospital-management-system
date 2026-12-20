@@ -49,6 +49,7 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->get('/auth/contexts', [TenantContextController::class, 'index']);
     Route::middleware('auth:sanctum')->post('/auth/contexts/select', [TenantContextController::class, 'select']);
     Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/platform/search', [PlatformAdminController::class, 'search']);
         foreach (['dashboard','tenants','organizations','hospitals','branches','security-events','audit-logs'] as $resource) {
             Route::get('/platform/'.$resource, [PlatformAdminController::class, 'index'])->defaults('resource', $resource);
             if (in_array($resource, ['tenants','organizations','hospitals','branches'], true)) {
