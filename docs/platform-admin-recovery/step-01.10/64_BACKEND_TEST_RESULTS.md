@@ -1,3 +1,3 @@
 # Backend test results
 
-PASS: PHP syntax lint and Laravel route registration for analytics endpoint. NOT VERIFIED: authenticated analytics feature tests, isolated PostgreSQL tests, financial tests, isolation tests and report tests.
+PASS: PHP syntax lint, Laravel route registration, local CSRF-protected admin login and authenticated analytics HTTP smoke test returning 200 with PostgreSQL metrics. NOT VERIFIED: isolated PostgreSQL feature tests, financial tests, isolation tests and report tests.

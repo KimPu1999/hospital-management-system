@@ -38,17 +38,17 @@ Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
     Route::get('/version', [HealthController::class, 'version']);
-    Route::post('/auth/login', [AuthController::class, 'login']);
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware('web')->post('/auth/login', [AuthController::class, 'login']);
+    Route::middleware(['web', 'auth:sanctum'])->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::get('/auth/mfa/status', [AuthController::class, 'mfaStatus']);
         Route::get('/auth/sessions', [AuthController::class, 'sessions']);
         Route::post('/auth/change-password', [AuthController::class, 'changePassword']);
     });
-    Route::middleware('auth:sanctum')->get('/auth/contexts', [TenantContextController::class, 'index']);
-    Route::middleware('auth:sanctum')->post('/auth/contexts/select', [TenantContextController::class, 'select']);
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['web', 'auth:sanctum'])->get('/auth/contexts', [TenantContextController::class, 'index']);
+    Route::middleware(['web', 'auth:sanctum'])->post('/auth/contexts/select', [TenantContextController::class, 'select']);
+    Route::middleware(['web', 'auth:sanctum'])->group(function () {
         Route::get('/platform/dashboard/overview', [PlatformAdminController::class, 'overview']);
         Route::get('/platform/workspace/overview', [PlatformAdminController::class, 'workspaceOverview']);
         Route::get('/platform/onboarding/overview', [PlatformAdminController::class, 'onboardingOverview']);

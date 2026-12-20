@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -292,8 +293,8 @@ class PlatformAdminController
     public function analyticsOverview(Request $request): JsonResponse
     {
         if (!$this->authorized($request)) return $this->forbidden($request);
-        $now=CarbonCarbonImmutable::now('UTC');
-        try { $from=$request->filled('from') ? CarbonCarbonImmutable::parse($request->string('from')->toString())->utc() : $now->subDays(29)->startOfDay(); $to=$request->filled('to') ? CarbonCarbonImmutable::parse($request->string('to')->toString())->utc() : $now->endOfDay(); }
+        $now=CarbonImmutable::now('UTC');
+        try { $from=$request->filled('from') ? CarbonImmutable::parse($request->string('from')->toString())->utc() : $now->subDays(29)->startOfDay(); $to=$request->filled('to') ? CarbonImmutable::parse($request->string('to')->toString())->utc() : $now->endOfDay(); }
         catch (\Throwable) { return $this->error('Analytics dates must be valid ISO-8601 values.','INVALID_ANALYTICS_DATE',422,$request); }
         if ($from->greaterThan($to)) return $this->error('Analytics start date must not be after the end date.','INVALID_ANALYTICS_RANGE',422,$request);
         if ($from->diffInDays($to) > 366) return $this->error('Analytics date range cannot exceed 366 days.','ANALYTICS_RANGE_TOO_LARGE',422,$request);

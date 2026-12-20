@@ -119,6 +119,9 @@
 .analytics-definitions { margin-top:16px; }
 .analytics-definitions > div { display:grid; grid-template-columns:180px 1fr; gap:14px; padding:10px 0; border-bottom:1px solid var(--border); font-size:12px; }
 .analytics-definitions > div span { color:var(--muted); }
+.report-boundary { display:flex; align-items:flex-start; gap:16px; margin-top:24px; border-left:4px solid #b45309; }
+.report-boundary h2 { margin:0 0 8px; }
+.report-boundary-icon { display:grid; place-items:center; width:40px; height:40px; border-radius:10px; background:#fef3c7; color:#92400e; font-size:20px; }
 @media (max-width: 760px) { .flag-form { grid-template-columns:1fr; } }
 @keyframes admin-shimmer { from { background-position:200% 0; } to { background-position:-200% 0; } }
 @media (max-width: 760px) {

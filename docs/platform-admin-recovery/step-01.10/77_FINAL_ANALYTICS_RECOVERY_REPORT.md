@@ -1,6 +1,6 @@
 # Final analytics recovery report
 
-Implemented the verified Platform Admin analytics foundation: guarded PostgreSQL analytics overview, organization/tenant/hospital/branch/department/user/onboarding/subscription source counts, bounded ISO date filters, UTC reporting intervals, tenant and hospital creation trends, metric definitions, data freshness metadata and explicit unsupported-domain boundaries. Added Analytics navigation and a responsive dashboard with loading/error/empty/unavailable states.
+Implemented the verified Platform Admin analytics foundation: guarded PostgreSQL analytics overview, organization/tenant/hospital/branch/department/user/onboarding/subscription source counts, bounded ISO date filters, UTC reporting intervals, tenant and hospital creation trends, metric definitions, data freshness metadata and explicit unsupported-domain boundaries. Added Analytics navigation and a responsive dashboard with loading/error/empty/unavailable states. Fixed the reported 500 by adding session middleware to browser-auth routes and correcting the Carbon date class; local CSRF-protected admin login and authenticated analytics request returned HTTP 200.
 
 | Area | Decision |
 |---|---|
