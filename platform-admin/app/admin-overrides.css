@@ -97,6 +97,8 @@
 .onboarding-boundary { margin-top:16px; }
 .admin-table-wrap td small { display:block; color:var(--muted); margin-top:3px; }
 .plan-form textarea { min-height:80px; resize:vertical; font-family:monospace; }
+.flag-form { grid-template-columns:repeat(2,minmax(0,1fr)); }
+@media (max-width: 760px) { .flag-form { grid-template-columns:1fr; } }
 @keyframes admin-shimmer { from { background-position:200% 0; } to { background-position:-200% 0; } }
 @media (max-width: 760px) {
   .admin-mobile-menu { display: inline-block; }

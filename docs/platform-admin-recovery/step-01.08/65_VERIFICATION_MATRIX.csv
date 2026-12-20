@@ -1,0 +1,10 @@
+feature,source_status,runtime_status,blocker
+module overview,PASS,NOT VERIFIED,live authenticated API
+feature flag directory,PASS,NOT VERIFIED,live persistence test
+feature flag create/update,PASS,NOT VERIFIED,authenticated database test
+module registry,NOT IMPLEMENTED,NOT APPLICABLE,no modules schema
+entitlement enforcement,NOT IMPLEMENTED,NOT APPLICABLE,no entitlement resolver
+rollout and rollback,NOT IMPLEMENTED,NOT APPLICABLE,no versioned flag schema
+usage adoption,NOT AVAILABLE,NOT APPLICABLE,no telemetry
+browser E2E,BLOCKED,BLOCKED,browser tooling unavailable
+

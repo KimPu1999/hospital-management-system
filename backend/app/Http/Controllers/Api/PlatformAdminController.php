@@ -250,6 +250,52 @@ class PlatformAdminController
         return response()->json(['success'=>true,'message'=>'Plan '.$action.'d','data'=>DB::table('subscription_plans')->where('id',$id)->first()]);
     }
 
+    public function moduleOverview(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        $flags=Schema::hasTable('feature_flags') ? DB::table('feature_flags')->select('enabled',DB::raw('count(*) as count'))->groupBy('enabled')->pluck('count','enabled') : collect();
+        return response()->json(['success'=>true,'data'=>[
+            'module_registry'=>['status'=>'not_configured','reason'=>'No authoritative modules registry table or service is configured.'],
+            'entitlements'=>['status'=>'not_configured','reason'=>'No tenant module entitlement source is configured.'],
+            'dependencies'=>['status'=>'not_configured','reason'=>'No module dependency registry is configured.'],
+            'usage'=>['status'=>'not_available','reason'=>'No privacy-preserving module usage telemetry is configured.'],
+            'feature_flags'=>['status'=>Schema::hasTable('feature_flags')?'available':'not_configured','by_enabled'=>$flags],
+        ],'meta'=>['scope'=>'platform','request_id'=>$request->header('X-Request-ID')]]);
+    }
+
+    public function featureFlagDirectory(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        if (!Schema::hasTable('feature_flags')) return $this->error('Feature flag registry is not configured.','FEATURE_FLAGS_NOT_CONFIGURED',503,$request);
+        $query=DB::table('feature_flags')->leftJoin('tenants','tenants.id','=','feature_flags.tenant_id')->select('feature_flags.id','feature_flags.name','feature_flags.enabled','feature_flags.tenant_id','tenants.name as tenant_name');
+        if ($request->filled('q')) $query->where('feature_flags.name','ilike','%'.$request->string('q')->toString().'%');
+        if ($request->filled('enabled')) $query->where('feature_flags.enabled',$request->boolean('enabled'));
+        return $this->rows($request,$query->orderBy('feature_flags.name'));
+    }
+
+    public function createFeatureFlag(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        if (!Schema::hasTable('feature_flags')) return $this->error('Feature flag registry is not configured.','FEATURE_FLAGS_NOT_CONFIGURED',503,$request);
+        $data=$request->validate(['name'=>'required|string|max:100|regex:/^[A-Za-z0-9._-]+$/','tenant_id'=>'nullable|uuid','enabled'=>'nullable|boolean']);
+        if (!empty($data['tenant_id']) && !$this->exists('tenants',$data['tenant_id'])) return $this->error('Tenant does not exist.','REFERENCE_NOT_FOUND',422,$request);
+        if (DB::table('feature_flags')->where('name',$data['name'])->where('tenant_id',$data['tenant_id'] ?? null)->exists()) return $this->error('A feature flag with this name already exists in the selected scope.','FEATURE_FLAG_CONFLICT',409,$request);
+        $id=(string)Str::uuid(); DB::table('feature_flags')->insert(['id'=>$id,'name'=>$data['name'],'tenant_id'=>$data['tenant_id'] ?? null,'enabled'=>$data['enabled'] ?? false]);
+        $this->audit($request,'feature_flag.created','feature_flag',$id);
+        return response()->json(['success'=>true,'message'=>'Feature flag created disabled by default','data'=>DB::table('feature_flags')->where('id',$id)->first()],201);
+    }
+
+    public function updateFeatureFlag(Request $request, string $id): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        $row=DB::table('feature_flags')->where('id',$id)->first();
+        if (!$row) return $this->error('Feature flag not found.','NOT_FOUND',404,$request);
+        $data=$request->validate(['enabled'=>'required|boolean']);
+        DB::table('feature_flags')->where('id',$id)->update(['enabled'=>$data['enabled']]);
+        $this->audit($request,'feature_flag.updated','feature_flag',$id);
+        return response()->json(['success'=>true,'message'=>'Feature flag state updated','data'=>DB::table('feature_flags')->where('id',$id)->first(),'meta'=>['warning'=>'Feature flags do not grant subscription entitlements or clinical access.']]);
+    }
+
     public function store(Request $request, string $resource): JsonResponse
     {
         if (!$this->authorized($request)) return $this->forbidden($request);
