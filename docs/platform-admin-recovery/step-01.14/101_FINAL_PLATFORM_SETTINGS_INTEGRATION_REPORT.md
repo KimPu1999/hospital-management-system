@@ -1,0 +1,3 @@
+# MEDICORE Step 01.14 Final Platform Settings and Integration Recovery Report
+
+Implemented a real guarded Platform Settings Overview and authenticated Laravel API using existing tenant/hospital/branch settings and integration registry tables. Verified `/settings` HTTP 200, authenticated settings API HTTP 200, PHP lint, TypeScript typecheck, route registration and clean Next build. Explicitly did not fabricate provider health, credentials, SMTP/SMS/FCM/payment success, FHIR/PACS connectivity, storage probes, configuration versions, approvals, publications, rollbacks or screenshots. Those remain not verified/not implemented.

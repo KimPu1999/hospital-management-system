@@ -180,6 +180,26 @@ class PlatformAdminController
         ],'meta'=>['scope'=>'platform','source'=>'postgresql_schema_guarded_security_counts','request_id'=>$request->header('X-Request-ID')] ]);
     }
 
+    public function settingsOverview(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        $has = fn (string $table): bool => Schema::hasTable($table);
+        $count = fn (string $table): ?int => $has($table) ? (int)DB::table($table)->count() : null;
+        $status = fn (string $table, string $label): array => $has($table)
+            ? ['status'=>'available','count'=>$count($table),'source'=>$table]
+            : ['status'=>'not_configured','count'=>null,'reason'=>"{$label} is not configured."];
+        $connectionStatuses = $has('integration_connections')
+            ? DB::table('integration_connections')->select('status', DB::raw('count(*) as count'))->groupBy('status')->pluck('count','status')->map(fn($value)=>(int)$value)->all()
+            : [];
+        return response()->json(['success'=>true,'data'=>[
+            'runtime'=>['environment'=>(string)config('app.env','unknown'),'locale'=>(string)config('app.locale','en'),'timezone'=>(string)config('app.timezone','UTC'),'currency'=>(string)env('APP_CURRENCY','MMK'),'filesystem_driver'=>(string)config('filesystems.default','unknown'),'queue_connection'=>(string)config('queue.default','unknown'),'secrets_exposed'=>false,'source'=>'Laravel bootstrap configuration metadata'],
+            'settings'=>['tenant_settings'=>$status('tenant_settings','Tenant settings'),'hospital_settings'=>$status('hospital_settings','Hospital settings'),'branch_settings'=>$status('branch_settings','Branch settings'),'platform_registry'=>['status'=>'not_configured','count'=>null,'reason'=>'No typed platform settings registry is configured.'],'configuration_versions'=>['status'=>'not_configured','count'=>null,'reason'=>'No immutable configuration version service is configured.'],'approval_workflow'=>['status'=>'not_configured','count'=>null,'reason'=>'No configuration approval workflow is configured.']],
+            'integrations'=>['connections'=>['status'=>$has('integration_connections')?'available':'not_configured','total'=>$count('integration_connections'),'by_status'=>$connectionStatuses,'reason'=>$has('integration_connections')?null:'Integration connection table is not configured.'],'payment_gateways'=>$status('payment_gateway_configurations','Payment gateway registry'),'webhooks'=>$status('webhook_endpoints','Webhook registry'),'fhir_mappings'=>$status('fhir_resource_mappings','FHIR resource mappings'),'pacs_connections'=>$status('pacs_connections','PACS connection registry'),'storage'=>$has('stored_files')?['status'=>'available','count'=>$count('stored_files'),'source'=>'stored_files']:['status'=>'not_verified','count'=>null,'driver'=>(string)config('filesystems.default','unknown'),'reason'=>'Storage driver is configured but no provider connection test was executed.'],'health'=>['status'=>'not_verified','reason'=>'No provider-specific connection health observations are persisted.'],'credentials'=>['status'=>'not_verified','reason'=>'Credential references/expiration metadata are not available to the settings overview.']],
+            'audit'=>['status'=>$has('audit_logs')?'available':'not_configured','recent_changes'=>$has('audit_logs')?(int)DB::table('audit_logs')->where('created_at','>=',now()->subDays(30))->where('action','like','%setting%')->count():null,'reason'=>$has('audit_logs')?'Audit table is available; configuration-specific coverage is not complete.':'Audit log table is not configured.'],
+            'safety'=>['mode'=>'read_only','message'=>'This overview never writes .env files, returns secrets, tests arbitrary URLs, activates providers, publishes configuration, rolls back versions or changes external systems.'],
+        ],'meta'=>['scope'=>'platform','source'=>'schema_guarded_settings_and_integration_metadata','request_id'=>$request->header('X-Request-ID')] ]);
+    }
+
     public function workspaceOverview(Request $request): JsonResponse
     {
         if (!$this->authorized($request)) return $this->forbidden($request);

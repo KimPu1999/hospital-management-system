@@ -64,6 +64,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/platform/support/overview', [PlatformAdminController::class, 'supportOverview']);
         Route::get('/platform/system/overview', [PlatformAdminController::class, 'systemOverview']);
         Route::get('/platform/security/overview', [PlatformAdminController::class, 'securityOverview']);
+        Route::get('/platform/settings/overview', [PlatformAdminController::class, 'settingsOverview']);
         Route::get('/platform/users', [PlatformAdminController::class, 'userDirectory']);
         Route::get('/platform/users/{id}', [PlatformAdminController::class, 'userDetails'])->whereUuid('id');
         Route::patch('/platform/users/{id}', [PlatformAdminController::class, 'updateUserProfile'])->whereUuid('id');

@@ -1,0 +1,8 @@
+feature,status,evidence,blocker
+Settings Overview,PASS,/settings HTTP 200 and clean build,browser not verified
+Settings API,PASS,authenticated HTTP 200,read-only overview
+Tenant hospital branch settings,PASS,schema-guarded counts,no effective inheritance
+Integration registry,PASS,connection payment webhook FHIR PACS counts,aggregate only
+Provider health and credentials,NOT_VERIFIED,explicit boundary state,no provider probes
+Version approval publication rollback,NOT_IMPLEMENTED,explicit boundary state,missing typed settings service
+Payment FHIR PACS storage tests,NOT_VERIFIED,no providers executed,approved endpoints unavailable
