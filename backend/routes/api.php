@@ -57,6 +57,13 @@ Route::prefix('v1')->group(function () {
         Route::get('/platform/onboarding/applications/{id}', [PlatformAdminController::class, 'showOnboardingApplication'])->whereUuid('id');
         Route::patch('/platform/onboarding/applications/{id}', [PlatformAdminController::class, 'updateOnboardingApplication'])->whereUuid('id');
         Route::post('/platform/onboarding/applications/{id}/submit', [PlatformAdminController::class, 'submitOnboardingApplication'])->whereUuid('id');
+        Route::get('/platform/billing/overview', [PlatformAdminController::class, 'billingOverview']);
+        Route::get('/platform/subscriptions', [PlatformAdminController::class, 'subscriptionDirectory']);
+        Route::get('/platform/subscription-plans', [PlatformAdminController::class, 'planDirectory']);
+        Route::post('/platform/subscription-plans', [PlatformAdminController::class, 'createPlan']);
+        Route::get('/platform/subscription-plans/{id}', [PlatformAdminController::class, 'showPlan'])->whereUuid('id');
+        Route::patch('/platform/subscription-plans/{id}', [PlatformAdminController::class, 'updatePlan'])->whereUuid('id');
+        Route::post('/platform/subscription-plans/{id}/{action}', [PlatformAdminController::class, 'planLifecycle'])->whereIn('action', ['archive','restore'])->whereUuid('id');
         Route::get('/platform/search', [PlatformAdminController::class, 'search']);
         foreach (['dashboard','tenants','organizations','hospitals','branches','departments','security-events','audit-logs'] as $resource) {
             Route::get('/platform/'.$resource, [PlatformAdminController::class, 'index'])->defaults('resource', $resource);

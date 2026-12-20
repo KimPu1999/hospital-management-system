@@ -1,0 +1,10 @@
+feature,source_status,runtime_status,blocker
+plan management,PASS,NOT VERIFIED,live authenticated database test
+subscription status overview,PASS,NOT VERIFIED,live database test
+versioned pricing,NOT IMPLEMENTED,NOT APPLICABLE,no price version schema
+saas invoices,NOT IMPLEMENTED,NOT APPLICABLE,no invoice ledger
+payments/refunds,NOT IMPLEMENTED,NOT APPLICABLE,no provider/payment ledger
+MRR/ARR,NOT AVAILABLE,NOT APPLICABLE,no recurring price history
+KBZPay/WavePay/AYA Pay,BLOCKED,BLOCKED,no official specs or credentials
+browser E2E,BLOCKED,BLOCKED,browser tooling unavailable
+

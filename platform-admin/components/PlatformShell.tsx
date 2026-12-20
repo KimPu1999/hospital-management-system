@@ -12,10 +12,10 @@ type AuthData = {data?: {user?: {name?: string; email?: string}; roles?: string[
 const navGroups: NavGroup[] = [
   {id: 'workspace', label: 'Workspace', items: [{id: 'dashboard', label: 'Overview', href: '/dashboard', icon: '▦'}, {id: 'my-workspace', label: 'My workspace', href: '/workspace', icon: '☷'}]},
   {id: 'administration', label: 'Administration', items: [
-    {id: 'tenants', label: 'Tenants', href: '/tenants', icon: '◫'}, {id: 'organizations', label: 'Organizations', href: '/organizations', icon: '◇'}, {id: 'hospitals', label: 'Hospitals', href: '/hospitals', icon: '▥'}, {id: 'branches', label: 'Branches', href: '/branches', icon: '⌘'}, {id: 'departments', label: 'Departments', href: '/departments', icon: '≡'}, {id: 'applications', label: 'Onboarding', href: '/tenant-applications', icon: '✓'},
+    {id: 'tenants', label: 'Tenants', href: '/tenants', icon: '◫'}, {id: 'organizations', label: 'Organizations', href: '/organizations', icon: '◇'}, {id: 'hospitals', label: 'Hospitals', href: '/hospitals', icon: '▥'}, {id: 'branches', label: 'Branches', href: '/branches', icon: '⌘'}, {id: 'departments', label: 'Departments', href: '/departments', icon: '≡'}, {id: 'applications', label: 'Onboarding', href: '/tenant-applications', icon: '✓'}, {id: 'plans', label: 'Subscription plans', href: '/subscription-plans', icon: '$'}, {id: 'billing', label: 'SaaS billing', href: '/billing', icon: '¤'},
   ]},
 ];
-const labels: Record<string,string> = {dashboard: 'Overview', workspace: 'My workspace', onboarding: 'Onboarding', tenants: 'Tenants', hospitals: 'Hospitals', branches: 'Branches', departments: 'Departments', organizations: 'Organizations', 'tenant-applications': 'Tenant applications'};
+const labels: Record<string,string> = {dashboard: 'Overview', workspace: 'My workspace', onboarding: 'Onboarding', tenants: 'Tenants', hospitals: 'Hospitals', branches: 'Branches', departments: 'Departments', organizations: 'Organizations', 'tenant-applications': 'Tenant applications', 'subscription-plans': 'Subscription plans', billing: 'SaaS billing'};
 
 export default function PlatformShell({children}:{children:React.ReactNode}) {
   const pathname = usePathname(); const router = useRouter();

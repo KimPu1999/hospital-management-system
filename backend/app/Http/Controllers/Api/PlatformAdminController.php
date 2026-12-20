@@ -172,6 +172,84 @@ class PlatformAdminController
         return response()->json(['success'=>true,'message'=>'Onboarding application submitted for review','data'=>DB::table('tenant_applications')->where('id',$id)->first()]);
     }
 
+    public function billingOverview(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        $subscriptions=Schema::hasTable('tenant_subscriptions') ? DB::table('tenant_subscriptions')->select('status',DB::raw('count(*) as count'))->groupBy('status')->pluck('count','status') : collect();
+        return response()->json(['success'=>true,'data'=>[
+            'subscriptions'=>['status'=>Schema::hasTable('tenant_subscriptions')?'available':'not_available','by_status'=>$subscriptions],
+            'plans'=>['status'=>Schema::hasTable('subscription_plans')?'available':'not_available','count'=>Schema::hasTable('subscription_plans')?(int)DB::table('subscription_plans')->count():null],
+            'financial'=>['status'=>'not_available','reason'=>'No authoritative SaaS invoice, payment allocation or accounting ledger is configured.'],
+            'mrr'=>['status'=>'not_available','reason'=>'Versioned recurring prices and billing intervals are not configured.'],
+            'arr'=>['status'=>'not_available','reason'=>'ARR requires an approved MRR definition and price history.'],
+            'currency_policy'=>['status'=>'not_configured','reason'=>'No approved currency conversion policy is configured.'],
+        ],'meta'=>['scope'=>'platform','request_id'=>$request->header('X-Request-ID')]]);
+    }
+
+    public function subscriptionDirectory(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        if (!Schema::hasTable('tenant_subscriptions')) return $this->error('Subscription service is not configured.','SUBSCRIPTIONS_NOT_CONFIGURED',503,$request);
+        $query=DB::table('tenant_subscriptions as s')->leftJoin('tenants as t','t.id','=','s.tenant_id')->leftJoin('subscription_plans as p','p.id','=','s.plan_id')->select('s.*','t.name as tenant_name','p.name as plan_name','p.code as plan_code');
+        if ($request->filled('status')) $query->where('s.status',$request->string('status')->toString());
+        if ($request->filled('q')) { $term='%'.$request->string('q')->toString().'%'; $query->where(function($q) use ($term) { $q->where('t.name','ilike',$term)->orWhere('p.name','ilike',$term)->orWhere('p.code','ilike',$term); }); }
+        return $this->rows($request,$query->orderBy('s.status')->orderBy('s.tenant_id'));
+    }
+
+    public function planDirectory(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        if (!Schema::hasTable('subscription_plans')) return $this->error('Subscription plan service is not configured.','PLANS_NOT_CONFIGURED',503,$request);
+        $query=DB::table('subscription_plans');
+        if ($request->filled('q')) { $term='%'.$request->string('q')->toString().'%'; $query->where(function($q) use ($term) { $q->where('name','ilike',$term)->orWhere('code','ilike',$term); }); }
+        if ($request->filled('active')) $query->where('is_active',$request->boolean('active'));
+        $sort=$request->string('sort','name')->toString(); $direction=strtolower($request->string('direction','asc')->toString())==='desc'?'desc':'asc';
+        if (in_array($sort,['name','code','is_active'],true)) $query->orderBy($sort,$direction);
+        return $this->rows($request,$query);
+    }
+
+    public function createPlan(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        if (!Schema::hasTable('subscription_plans')) return $this->error('Subscription plan service is not configured.','PLANS_NOT_CONFIGURED',503,$request);
+        $data=$request->validate(['code'=>'required|string|max:60|regex:/^[A-Za-z0-9._-]+$/','name'=>'required|string|max:120','limits'=>'nullable|array','entitlements'=>'nullable|array','is_active'=>'nullable|boolean']);
+        $data['limits']=json_encode($data['limits'] ?? []); $data['entitlements']=json_encode($data['entitlements'] ?? []); $data['is_active']=$data['is_active'] ?? false;
+        try { $id=(string)Str::uuid(); DB::table('subscription_plans')->insert(['id'=>$id]+$data); $this->audit($request,'billing.plan_created','subscription_plan',$id); return response()->json(['success'=>true,'message'=>'Subscription plan created as unpublished','data'=>DB::table('subscription_plans')->where('id',$id)->first()],201); }
+        catch (\Illuminate\Database\QueryException $e) { return $this->error('A plan with this code already exists or the plan is invalid.','PLAN_CONFLICT',409,$request); }
+    }
+
+    public function showPlan(Request $request, string $id): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        $row=Schema::hasTable('subscription_plans') ? DB::table('subscription_plans')->where('id',$id)->first() : null;
+        return $row ? response()->json(['success'=>true,'data'=>$row]) : $this->error('Subscription plan not found.','NOT_FOUND',404,$request);
+    }
+
+    public function updatePlan(Request $request, string $id): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        $row=DB::table('subscription_plans')->where('id',$id)->first();
+        if (!$row) return $this->error('Subscription plan not found.','NOT_FOUND',404,$request);
+        if ($row->is_active) return $this->error('Published plans are immutable in this environment; create a new version through the approved pricing workflow.','PUBLISHED_PLAN_IMMUTABLE',409,$request);
+        $data=$request->validate(['code'=>'sometimes|required|string|max:60|regex:/^[A-Za-z0-9._-]+$/','name'=>'sometimes|required|string|max:120','limits'=>'nullable|array','entitlements'=>'nullable|array']);
+        foreach (['limits','entitlements'] as $jsonField) if (array_key_exists($jsonField,$data)) $data[$jsonField]=json_encode($data[$jsonField] ?? []);
+        if ($data===[]) return $this->error('No editable plan fields were supplied.','VALIDATION_ERROR',422,$request);
+        try { DB::table('subscription_plans')->where('id',$id)->update($data); $this->audit($request,'billing.plan_updated','subscription_plan',$id); return response()->json(['success'=>true,'data'=>DB::table('subscription_plans')->where('id',$id)->first()]); }
+        catch (\Illuminate\Database\QueryException $e) { return $this->error('A plan with this code already exists.','PLAN_CONFLICT',409,$request); }
+    }
+
+    public function planLifecycle(Request $request, string $id, string $action): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        if (!in_array($action,['archive','restore'],true)) return $this->error('Unsupported plan action.','UNSUPPORTED_ACTION',422,$request);
+        $row=DB::table('subscription_plans')->where('id',$id)->first();
+        if (!$row) return $this->error('Subscription plan not found.','NOT_FOUND',404,$request);
+        if ($action === 'restore') return $this->error('Plan publication requires a versioned pricing and approval workflow that is not configured.','PLAN_PUBLICATION_NOT_CONFIGURED',409,$request);
+        DB::table('subscription_plans')->where('id',$id)->update(['is_active'=>false]);
+        $this->audit($request,'billing.plan_'.$action,'subscription_plan',$id);
+        return response()->json(['success'=>true,'message'=>'Plan '.$action.'d','data'=>DB::table('subscription_plans')->where('id',$id)->first()]);
+    }
+
     public function store(Request $request, string $resource): JsonResponse
     {
         if (!$this->authorized($request)) return $this->forbidden($request);
