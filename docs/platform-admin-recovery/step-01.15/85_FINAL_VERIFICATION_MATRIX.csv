@@ -1,0 +1,10 @@
+area,status,evidence
+local API health,VERIFIED,HTTP 200
+authentication and CSRF,VERIFIED,Sanctum login HTTP 200
+platform overview APIs,VERIFIED,11 of 11 HTTP 200
+frontend build,VERIFIED,26 of 26 routes generated
+browser E2E,NOT VERIFIED,browser automation unavailable
+tenant isolation,NOT VERIFIED,controlled negative test absent
+external providers,NOT VERIFIED,credentials and approvals absent
+backup restore,NOT VERIFIED,operational restore evidence absent
+production release,NO-GO,release gates unresolved
