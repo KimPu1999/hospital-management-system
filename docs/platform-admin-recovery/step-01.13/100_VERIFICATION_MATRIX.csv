@@ -1,0 +1,8 @@
+feature,status,evidence,blocker
+Security dashboard,PASS,/security HTTP 200 and clean build,browser not verified
+Security overview API,PASS,authenticated HTTP 200,full workflow absent
+Security event/session/MFA/alert/privacy/audit counts,PASS,schema-guarded PostgreSQL counts,aggregate only
+CSRF,PASS,missing token 419 and normal Sanctum login 200,full matrix absent
+Encryption vulnerabilities detection rules,NOT_IMPLEMENTED,explicit boundary state,missing evidence registries
+Tenant/object isolation,NOT_VERIFIED,no two-tenant suite run,synthetic isolation suite absent
+Browser security privacy tests,BLOCKED,automation unavailable,missing tooling/workflows

@@ -152,6 +152,34 @@ class PlatformAdminController
         ],'meta'=>['scope'=>'platform','source'=>'bounded_runtime_probes','request_id'=>$request->header('X-Request-ID')] ]);
     }
 
+    public function securityOverview(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        $from = $request->filled('from') ? $this->date($request->string('from')->toString(), now()->subDays(29)) : now()->subDays(29);
+        $to = $request->filled('to') ? $this->date($request->string('to')->toString(), now()) : now();
+        if ($from->greaterThanOrEqualTo($to)) return $this->error('The security reporting period must have an end after its start.', 'INVALID_DATE_RANGE', 422, $request);
+        $has = fn (string $table): bool => Schema::hasTable($table);
+        $events = $has('security_events') ? DB::table('security_events')->whereBetween('created_at', [$from, $to]) : null;
+        $count = fn (?object $query): ?int => $query === null ? null : (int) $query->count();
+        $eventCounts = $events ? $events->select('outcome', DB::raw('count(*) as count'))->groupBy('outcome')->pluck('count','outcome')->map(fn ($value)=>(int)$value)->all() : [];
+        $mfaEligible = $has('users') ? (int) DB::table('users')->where('is_active', true)->count() : null;
+        $mfaEnrolled = $has('user_mfa_settings') ? (int) DB::table('user_mfa_settings')->whereNotNull('confirmed_at')->whereNull('disabled_at')->count() : null;
+        $pendingPrivacy = $has('privacy_requests') ? (int) DB::table('privacy_requests')->whereNotIn('status',['fulfilled','closed','rejected'])->count() : null;
+        return response()->json(['success'=>true,'data'=>[
+            'reporting_period'=>['from'=>$from->toISOString(),'to'=>$to->toISOString(),'timezone'=>'UTC'],
+            'events'=>['status'=>$events?'available':'not_available','total'=>$count($events),'by_outcome'=>$eventCounts,'failed_logins'=>$events?$count((clone $events)->where('event_type','login.failure')):null,'authorization_denials'=>$events?$count((clone $events)->where('outcome','denied')):null,'reason'=>$events?null:'The security event table is not configured.'],
+            'sessions'=>['status'=>$has('sessions')?'available':'not_available','active'=>$has('sessions')?(int)DB::table('sessions')->whereNull('revoked_at')->where('expires_at','>',now())->count():null,'reason'=>$has('sessions')?null:'The session registry is not configured.'],
+            'mfa'=>['status'=>$mfaEligible!==null&&$has('user_mfa_settings')?'available':'not_available','eligible_users'=>$mfaEligible,'enrolled_users'=>$mfaEnrolled,'enrollment_rate'=>$mfaEligible&&$mfaEnrolled!==null?round(($mfaEnrolled/$mfaEligible)*100,2):null,'reason'=>$mfaEligible!==null&&$has('user_mfa_settings')?null:'MFA denominator or settings source is not configured.'],
+            'alerts'=>['status'=>$has('security_alerts')?'available':'not_available','open'=>$has('security_alerts')?(int)DB::table('security_alerts')->whereIn('status',['open','new','investigating'])->count():null,'reason'=>$has('security_alerts')?null:'Security alert table is not configured.'],
+            'incidents'=>['status'=>$has('security_incidents')?'available':'not_available','open'=>$has('security_incidents')?(int)DB::table('security_incidents')->whereNotIn('status',['resolved','closed'])->count():null,'reason'=>$has('security_incidents')?null:'Security incident table is not configured.'],
+            'privacy'=>['status'=>$has('privacy_requests')?'available':'not_available','pending'=>$pendingPrivacy,'legal_holds'=>$has('legal_holds')?(int)DB::table('legal_holds')->where('status','active')->count():null,'reason'=>$has('privacy_requests')?null:'Privacy request table is not configured.'],
+            'audit'=>['status'=>$has('audit_logs')?'available':'not_available','records_in_period'=>$has('audit_logs')?(int)DB::table('audit_logs')->whereBetween('created_at',[$from,$to])->count():null,'integrity'=>'not_verified','reason'=>$has('audit_logs')?'Audit records are available; independent integrity verification is not configured.':'Audit log table is not configured.'],
+            'encryption'=>['status'=>'not_verified','reason'=>'No evidence-producing encryption verification registry is configured.'],
+            'vulnerabilities'=>['status'=>'not_configured','open'=>null,'reason'=>'No vulnerability finding registry is configured.'],
+            'detection_rules'=>['status'=>'not_configured','active'=>null,'reason'=>'No versioned security detection-rule registry is configured.'],
+        ],'meta'=>['scope'=>'platform','source'=>'postgresql_schema_guarded_security_counts','request_id'=>$request->header('X-Request-ID')] ]);
+    }
+
     public function workspaceOverview(Request $request): JsonResponse
     {
         if (!$this->authorized($request)) return $this->forbidden($request);
