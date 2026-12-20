@@ -1,0 +1,11 @@
+Module,Route,Feature,Status,Evidence
+Authentication,/login,Login page render,PASS,HTTP 200
+Authentication,/api/v1/auth/login,Invalid credentials rejection,PASS,HTTP 401 INVALID_CREDENTIALS
+Authentication,/sanctum/csrf-cookie,CSRF initialization,PASS,HTTP 204
+Platform API,/api/v1/platform/dashboard,Unauthenticated authorization,PASS,HTTP 401 JSON
+Dashboard,/dashboard,Authenticated data load,NOT VERIFIED,No authorized account used
+Tenants,/tenants,CRUD persistence,NOT VERIFIED,Database write test not executed
+Organizations,/organizations,CRUD persistence,NOT VERIFIED,Database write test not executed
+Hospitals,/hospitals,CRUD persistence,NOT VERIFIED,Database write test not executed
+Browser,all,Navigation and responsive checks,BLOCKED,In-app browser unavailable
+Runtime,8080,Reverb health,BLOCKED,Port unavailable
