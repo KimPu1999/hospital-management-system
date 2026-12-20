@@ -1,0 +1,6 @@
+area,result,evidence
+Support Center route,PASS,/support returned HTTP 200
+Platform support API,PASS,Laravel route registered
+Ticket notification knowledge counts,CONDITIONAL,Schema-guarded PostgreSQL queries
+SLA realtime email announcements maintenance,NOT_AVAILABLE,Explicit boundary response
+Browser automation,NOT_VERIFIED,Tool unavailable

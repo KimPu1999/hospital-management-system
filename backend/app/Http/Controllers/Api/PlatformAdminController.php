@@ -84,6 +84,28 @@ class PlatformAdminController
         ],'meta'=>['scope'=>'platform','from'=>$start->toISOString(),'to'=>$end->toISOString(),'timezone'=>'Asia/Yangon','request_id'=>$request->header('X-Request-ID')]]);
     }
 
+    public function supportOverview(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        $countByStatus = function (string $table): array {
+            if (!Schema::hasTable($table)) return [];
+            return DB::table($table)->select('status', DB::raw('count(*) as count'))->groupBy('status')->pluck('count', 'status')->map(fn ($value) => (int) $value)->all();
+        };
+        $hasTickets = Schema::hasTable('support_tickets');
+        $hasRecipients = Schema::hasTable('notification_recipients');
+        $hasArticles = Schema::hasTable('knowledge_base_articles');
+        return response()->json(['success'=>true,'data'=>[
+            'tickets'=>['status'=>$hasTickets?'available':'not_available','total'=>$hasTickets?(int)DB::table('support_tickets')->count():null,'by_status'=>$countByStatus('support_tickets'),'by_priority'=>$hasTickets?DB::table('support_tickets')->select('priority',DB::raw('count(*) as count'))->groupBy('priority')->pluck('count','priority')->map(fn ($value)=>(int)$value)->all():[],'reason'=>$hasTickets?null:'The support ticket table is not configured.'],
+            'notifications'=>['status'=>$hasRecipients?'available':'not_available','total'=>$hasRecipients?(int)DB::table('notification_recipients')->count():null,'unread'=>$hasRecipients?(int)DB::table('notification_recipients')->where('status','unread')->count():null,'reason'=>$hasRecipients?'Counts are platform-wide and exclude notification bodies.':'The notification recipient table is not configured.'],
+            'knowledge_base'=>['status'=>$hasArticles?'available':'not_available','total'=>$hasArticles?(int)DB::table('knowledge_base_articles')->count():null,'by_status'=>$countByStatus('knowledge_base_articles'),'reason'=>$hasArticles?'Article counts only; public/restricted publication remains workflow-controlled.':'The knowledge base article table is not configured.'],
+            'sla'=>['status'=>'not_available','reason'=>'No versioned SLA policy, business calendar, pause rule or escalation service is configured.'],
+            'realtime'=>['status'=>'not_verified','reason'=>'No Reverb health probe or subscribed platform channel is configured.'],
+            'email_delivery'=>['status'=>'not_available','reason'=>'No authoritative provider delivery ledger is configured.'],
+            'announcements'=>['status'=>'not_available','reason'=>'No platform announcement audience, scheduling or acknowledgment service is configured.'],
+            'maintenance'=>['status'=>'not_available','reason'=>'No maintenance notice calendar or continuity workflow is configured.'],
+        ],'meta'=>['scope'=>'platform','source'=>'postgresql_schema_guarded_counts','request_id'=>$request->header('X-Request-ID')] ]);
+    }
+
     public function workspaceOverview(Request $request): JsonResponse
     {
         if (!$this->authorized($request)) return $this->forbidden($request);

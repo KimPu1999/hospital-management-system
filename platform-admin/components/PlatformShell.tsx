@@ -14,11 +14,12 @@ const navGroups: NavGroup[] = [
   {id: 'administration', label: 'Administration', items: [
     {id: 'analytics', label: 'Analytics', href: '/analytics', icon: '◔'},
     {id: 'reports', label: 'Reports', href: '/reports', icon: '▤'},
+    {id: 'support', label: 'Support center', href: '/support', icon: '?'},
     {id: 'users', label: 'Users', href: '/users', icon: '♙'},
     {id: 'tenants', label: 'Tenants', href: '/tenants', icon: '◫'}, {id: 'organizations', label: 'Organizations', href: '/organizations', icon: '◇'}, {id: 'hospitals', label: 'Hospitals', href: '/hospitals', icon: '▥'}, {id: 'branches', label: 'Branches', href: '/branches', icon: '⌘'}, {id: 'departments', label: 'Departments', href: '/departments', icon: '≡'}, {id: 'applications', label: 'Onboarding', href: '/tenant-applications', icon: '✓'}, {id: 'plans', label: 'Subscription plans', href: '/subscription-plans', icon: '$'}, {id: 'billing', label: 'SaaS billing', href: '/billing', icon: '¤'}, {id: 'modules', label: 'Modules', href: '/modules', icon: '▣'}, {id: 'flags', label: 'Feature flags', href: '/feature-flags', icon: '⚑'},
   ]},
 ];
-const labels: Record<string,string> = {dashboard: 'Overview', workspace: 'My workspace', analytics: 'Analytics', reports: 'Reports', users: 'Users', onboarding: 'Onboarding', tenants: 'Tenants', hospitals: 'Hospitals', branches: 'Branches', departments: 'Departments', organizations: 'Organizations', 'tenant-applications': 'Tenant applications', 'subscription-plans': 'Subscription plans', billing: 'SaaS billing', modules: 'Modules', 'feature-flags': 'Feature flags'};
+const labels: Record<string,string> = {dashboard: 'Overview', workspace: 'My workspace', analytics: 'Analytics', reports: 'Reports', support: 'Support center', users: 'Users', onboarding: 'Onboarding', tenants: 'Tenants', hospitals: 'Hospitals', branches: 'Branches', departments: 'Departments', organizations: 'Organizations', 'tenant-applications': 'Tenant applications', 'subscription-plans': 'Subscription plans', billing: 'SaaS billing', modules: 'Modules', 'feature-flags': 'Feature flags'};
 
 export default function PlatformShell({children}:{children:React.ReactNode}) {
   const pathname = usePathname(); const router = useRouter();
