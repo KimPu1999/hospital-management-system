@@ -1,6 +1,13 @@
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000/api/v1').replace(/\/+$/, '');
 export const BACKEND_ORIGIN = (process.env.NEXT_PUBLIC_BACKEND_URL ?? API_URL.replace(/\/api\/v1$/, '')).replace(/\/+$/, '');
 
+function localApiUrl(value: string): string {
+  if (typeof window === 'undefined') return value;
+  const pageHost = window.location.hostname;
+  if (!['localhost', '127.0.0.1'].includes(pageHost)) return value;
+  try { const url = new URL(value); if (['localhost', '127.0.0.1'].includes(url.hostname)) url.hostname = pageHost; return url.toString().replace(/\/+$/, ''); } catch { return value; }
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -24,7 +31,7 @@ function csrfToken(): string | undefined {
 async function ensureCsrf(): Promise<void> {
   if (typeof window === 'undefined') return;
   if (csrfToken()) return;
-  if (!csrfRequest) csrfRequest = fetch(`${BACKEND_ORIGIN}/sanctum/csrf-cookie`, { credentials: 'include', headers: { Accept: 'application/json' } }).then((response) => { if (!response.ok) throw new ApiError('Unable to initialize secure session', response.status, 'CSRF_UNAVAILABLE'); }).finally(() => { csrfRequest = null; });
+  if (!csrfRequest) csrfRequest = fetch(`${localApiUrl(BACKEND_ORIGIN)}/sanctum/csrf-cookie`, { credentials: 'include', headers: { Accept: 'application/json' } }).then((response) => { if (!response.ok) throw new ApiError('Unable to initialize secure session', response.status, 'CSRF_UNAVAILABLE'); }).finally(() => { csrfRequest = null; });
   await csrfRequest;
 }
 
@@ -54,7 +61,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     else init.signal.addEventListener('abort', () => controller.abort(), { once: true });
   }
 
-  const url = `${API_URL}${path.startsWith('/') ? path : `/${path}`}`;
+  const url = `${localApiUrl(API_URL)}${path.startsWith('/') ? path : `/${path}`}`;
   const maxAttempts = method === 'GET' ? 2 : 1;
   try {
     let response: Response | undefined;
