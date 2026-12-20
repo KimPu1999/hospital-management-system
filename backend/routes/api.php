@@ -52,12 +52,13 @@ Route::prefix('v1')->group(function () {
         Route::get('/platform/dashboard/overview', [PlatformAdminController::class, 'overview']);
         Route::get('/platform/workspace/overview', [PlatformAdminController::class, 'workspaceOverview']);
         Route::get('/platform/search', [PlatformAdminController::class, 'search']);
-        foreach (['dashboard','tenants','organizations','hospitals','branches','security-events','audit-logs'] as $resource) {
+        foreach (['dashboard','tenants','organizations','hospitals','branches','departments','security-events','audit-logs'] as $resource) {
             Route::get('/platform/'.$resource, [PlatformAdminController::class, 'index'])->defaults('resource', $resource);
-            if (in_array($resource, ['tenants','organizations','hospitals','branches'], true)) {
+            if (in_array($resource, ['tenants','organizations','hospitals','branches','departments'], true)) {
                 Route::post('/platform/'.$resource, [PlatformAdminController::class, 'store'])->defaults('resource', $resource);
                 Route::get('/platform/'.$resource.'/{id}', [PlatformAdminController::class, 'show'])->defaults('resource', $resource)->whereUuid('id');
                 Route::patch('/platform/'.$resource.'/{id}', [PlatformAdminController::class, 'update'])->defaults('resource', $resource)->whereUuid('id');
+                Route::post('/platform/'.$resource.'/{id}/{action}', [PlatformAdminController::class, 'lifecycle'])->defaults('resource', $resource)->whereIn('action', ['archive','restore'])->whereUuid('id');
             }
         }
     });

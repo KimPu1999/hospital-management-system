@@ -72,6 +72,12 @@
 .pill-neutral { background:var(--bg); color:var(--muted); }
 .admin-skeleton-card { min-height:128px; background:linear-gradient(90deg,var(--surface),var(--bg),var(--surface)); background-size:200% 100%; animation:admin-shimmer 1.4s infinite; }
 .quick-action-grid { display:flex; flex-wrap:wrap; gap:10px; }
+.admin-search-form { display:flex; gap:8px; flex:1; min-width:240px; }
+.admin-search-form input { flex:1; min-width:120px; border:1px solid var(--border); border-radius:8px; padding:9px 10px; background:var(--surface); color:var(--text); }
+.admin-toolbar select { border:1px solid var(--border); border-radius:8px; padding:9px 10px; background:var(--surface); color:var(--text); }
+.admin-pagination { display:flex; justify-content:space-between; align-items:center; gap:12px; border-top:1px solid var(--border); margin-top:14px; padding-top:14px; font-size:12px; }
+.admin-pagination > div { display:flex; gap:8px; }
+.admin-table-action { border:0; background:transparent; color:var(--primary-dark); font-weight:700; font-size:11px; margin-right:10px; cursor:pointer; padding:4px 0; }
 @keyframes admin-shimmer { from { background-position:200% 0; } to { background-position:-200% 0; } }
 @media (max-width: 760px) {
   .admin-mobile-menu { display: inline-block; }

@@ -1,0 +1,9 @@
+module,feature,source_status,runtime_status,blocker
+organizations,CRUD and search,PASS,NOT VERIFIED,live authenticated database test
+hospitals,CRUD and scoped relations,PASS,NOT VERIFIED,live authenticated database test
+branches,CRUD and scoped relations,PASS,NOT VERIFIED,live authenticated database test
+departments,CRUD and parent validation,PASS,NOT VERIFIED,live authenticated database test
+hospital groups,management,NOT IMPLEMENTED,NOT APPLICABLE,no verified schema
+provisioning,integration,NOT IMPLEMENTED,NOT APPLICABLE,no provisioning workflow
+browser,full E2E,BLOCKED,BLOCKED,browser tooling unavailable
+
