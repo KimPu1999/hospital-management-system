@@ -1,0 +1,9 @@
+feature,source_status,runtime_status,blocker
+application directory,PASS,NOT VERIFIED,live authenticated API
+server draft persistence,PASS,NOT VERIFIED,live database test
+submit transition,PASS,NOT VERIFIED,live database test
+document verification,NOT IMPLEMENTED,NOT APPLICABLE,no verified document service
+provisioning,NOT IMPLEMENTED,NOT APPLICABLE,no run/step schema
+administrator invitations,NOT IMPLEMENTED,NOT APPLICABLE,no invitation service
+browser E2E,BLOCKED,BLOCKED,browser tooling unavailable
+

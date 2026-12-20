@@ -51,6 +51,12 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/platform/dashboard/overview', [PlatformAdminController::class, 'overview']);
         Route::get('/platform/workspace/overview', [PlatformAdminController::class, 'workspaceOverview']);
+        Route::get('/platform/onboarding/overview', [PlatformAdminController::class, 'onboardingOverview']);
+        Route::get('/platform/onboarding/applications', [PlatformAdminController::class, 'onboardingApplications']);
+        Route::post('/platform/onboarding/applications', [PlatformAdminController::class, 'createOnboardingApplication']);
+        Route::get('/platform/onboarding/applications/{id}', [PlatformAdminController::class, 'showOnboardingApplication'])->whereUuid('id');
+        Route::patch('/platform/onboarding/applications/{id}', [PlatformAdminController::class, 'updateOnboardingApplication'])->whereUuid('id');
+        Route::post('/platform/onboarding/applications/{id}/submit', [PlatformAdminController::class, 'submitOnboardingApplication'])->whereUuid('id');
         Route::get('/platform/search', [PlatformAdminController::class, 'search']);
         foreach (['dashboard','tenants','organizations','hospitals','branches','departments','security-events','audit-logs'] as $resource) {
             Route::get('/platform/'.$resource, [PlatformAdminController::class, 'index'])->defaults('resource', $resource);

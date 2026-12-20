@@ -103,6 +103,75 @@ class PlatformAdminController
         ],'meta'=>['scope'=>'platform','request_id'=>$request->header('X-Request-ID')]]);
     }
 
+    public function onboardingOverview(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        if (!Schema::hasTable('tenant_applications')) return $this->error('Onboarding application service is not configured.','ONBOARDING_NOT_CONFIGURED',503,$request);
+        $counts=DB::table('tenant_applications')->select('status',DB::raw('count(*) as count'))->groupBy('status')->pluck('count','status');
+        return response()->json(['success'=>true,'data'=>[
+            'total'=>(int)$counts->sum(),
+            'by_status'=>$counts,
+            'available_actions'=>['create_draft','edit_draft','submit_draft'],
+            'unavailable'=>['document_verification','approval','provisioning','activation'],
+        ],'meta'=>['scope'=>'platform','source'=>'tenant_applications','request_id'=>$request->header('X-Request-ID')]]);
+    }
+
+    public function onboardingApplications(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        if (!Schema::hasTable('tenant_applications')) return $this->error('Onboarding application service is not configured.','ONBOARDING_NOT_CONFIGURED',503,$request);
+        $query=DB::table('tenant_applications');
+        if ($request->filled('q')) { $term='%'.$request->string('q')->toString().'%'; $query->where(function($q) use ($term) { $q->where('display_name','ilike',$term)->orWhere('legal_name','ilike',$term)->orWhere('contact_email','ilike',$term)->orWhere('representative_email','ilike',$term); }); }
+        if ($request->filled('status')) $query->where('status',$request->string('status')->toString());
+        $sort=$request->string('sort','created_at')->toString(); $direction=strtolower($request->string('direction','desc')->toString())==='asc'?'asc':'desc';
+        if (in_array($sort,['display_name','legal_name','status','created_at','updated_at'],true)) $query->orderBy($sort,$direction);
+        return $this->rows($request,$query);
+    }
+
+    public function createOnboardingApplication(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        if (!Schema::hasTable('tenant_applications')) return $this->error('Onboarding application service is not configured.','ONBOARDING_NOT_CONFIGURED',503,$request);
+        $data=$request->validate(['legal_name'=>'required|string|max:200','display_name'=>'required|string|max:200','organization_type'=>'required|string|max:60','country'=>'required|string|max:80','contact_email'=>'required|email|max:255','representative_name'=>'required|string|max:160','representative_email'=>'required|email|max:255','contact_phone'=>'nullable|string|max:40','representative_phone'=>'nullable|string|max:40','registration_number'=>'nullable|string|max:120','license_reference'=>'nullable|string|max:120','region'=>'nullable|string|max:120','city'=>'nullable|string|max:120','address'=>'nullable|string|max:1000','website'=>'nullable|url|max:255','preferred_language'=>'nullable|in:en,my','timezone'=>'nullable|string|max:64','currency'=>'nullable|string|size:3','tenant_id'=>'nullable|uuid']);
+        $duplicate=DB::table('tenant_applications')->whereIn('status',['draft','submitted','under_review','additional_information_required','approved'])->where(function($q) use ($data) { $q->where('contact_email',$data['contact_email'])->orWhere('representative_email',$data['representative_email']); })->exists();
+        if ($duplicate) return $this->error('An active onboarding application already exists for this contact.','DUPLICATE_APPLICATION',409,$request);
+        $id=(string)Str::uuid(); DB::table('tenant_applications')->insert(array_merge($data,['id'=>$id,'status'=>'draft','created_at'=>now(),'updated_at'=>now()]));
+        $this->audit($request,'onboarding.draft_created','tenant_application',$id);
+        return response()->json(['success'=>true,'message'=>'Onboarding draft created','data'=>DB::table('tenant_applications')->where('id',$id)->first()],201);
+    }
+
+    public function showOnboardingApplication(Request $request, string $id): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        $row=Schema::hasTable('tenant_applications') ? DB::table('tenant_applications')->where('id',$id)->first() : null;
+        return $row ? response()->json(['success'=>true,'data'=>$row,'meta'=>['scope'=>'platform']]) : $this->error('Onboarding application not found.','NOT_FOUND',404,$request);
+    }
+
+    public function updateOnboardingApplication(Request $request, string $id): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        $row=DB::table('tenant_applications')->where('id',$id)->first();
+        if (!$row) return $this->error('Onboarding application not found.','NOT_FOUND',404,$request);
+        if (!in_array($row->status,['draft','additional_information_required'],true)) return $this->error('Only draft or correction-requested applications can be edited.','INVALID_APPLICATION_STATE',409,$request);
+        $data=$request->validate(['legal_name'=>'sometimes|required|string|max:200','display_name'=>'sometimes|required|string|max:200','organization_type'=>'sometimes|required|string|max:60','country'=>'sometimes|required|string|max:80','contact_email'=>'sometimes|required|email|max:255','representative_name'=>'sometimes|required|string|max:160','representative_email'=>'sometimes|required|email|max:255','contact_phone'=>'nullable|string|max:40','representative_phone'=>'nullable|string|max:40','registration_number'=>'nullable|string|max:120','license_reference'=>'nullable|string|max:120','region'=>'nullable|string|max:120','city'=>'nullable|string|max:120','address'=>'nullable|string|max:1000','website'=>'nullable|url|max:255','preferred_language'=>'nullable|in:en,my','timezone'=>'nullable|string|max:64','currency'=>'nullable|string|size:3']);
+        if ($data===[]) return $this->error('No editable application fields were supplied.','VALIDATION_ERROR',422,$request);
+        DB::table('tenant_applications')->where('id',$id)->update(array_merge($data,['updated_at'=>now()]));
+        $this->audit($request,'onboarding.draft_updated','tenant_application',$id);
+        return response()->json(['success'=>true,'message'=>'Onboarding draft updated','data'=>DB::table('tenant_applications')->where('id',$id)->first()]);
+    }
+
+    public function submitOnboardingApplication(Request $request, string $id): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        $row=DB::table('tenant_applications')->where('id',$id)->first();
+        if (!$row) return $this->error('Onboarding application not found.','NOT_FOUND',404,$request);
+        if (!in_array($row->status,['draft','additional_information_required'],true)) return $this->error('This application cannot be submitted from its current state.','INVALID_APPLICATION_STATE',409,$request);
+        foreach (['legal_name','display_name','organization_type','country','contact_email','representative_name','representative_email'] as $field) if (blank($row->{$field})) return $this->error('Required onboarding information is incomplete.','APPLICATION_INCOMPLETE',422,$request);
+        DB::table('tenant_applications')->where('id',$id)->update(['status'=>'submitted','submitted_at'=>now(),'updated_at'=>now()]);
+        $this->audit($request,'onboarding.submitted','tenant_application',$id);
+        return response()->json(['success'=>true,'message'=>'Onboarding application submitted for review','data'=>DB::table('tenant_applications')->where('id',$id)->first()]);
+    }
+
     public function store(Request $request, string $resource): JsonResponse
     {
         if (!$this->authorized($request)) return $this->forbidden($request);
