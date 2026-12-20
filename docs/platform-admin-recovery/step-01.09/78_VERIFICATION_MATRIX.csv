@@ -1,0 +1,11 @@
+feature,status,evidence,remaining_blocker
+identity overview,PASS,PostgreSQL-backed endpoint and typecheck,authenticated runtime test
+user directory,PASS,server-side pagination/search/filter,authenticated runtime test
+user detail,PASS,safe fields and scoped relationship reads,authenticated runtime test
+safe profile update,PASS,validation transaction and audit source,authenticated persistence test
+invitations,NO-GO,schema only,service mail and acceptance workflow
+roles permissions,NO-GO,existing tables only,registry matrix and resolver
+mfa session administration,NOT VERIFIED,existing foundation,runtime security tests
+tenant isolation,NOT VERIFIED,server-side predicates,two-tenant negative tests
+browser E2E,BLOCKED,no browser session,browser automation
+production readiness,NO-GO,missing security workflows,full IAM implementation and review

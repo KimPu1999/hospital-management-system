@@ -263,6 +263,71 @@ class PlatformAdminController
         ],'meta'=>['scope'=>'platform','request_id'=>$request->header('X-Request-ID')]]);
     }
 
+    public function identityOverview(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        if (!Schema::hasTable('users')) return $this->error('Identity tables are not configured.','IDENTITY_NOT_CONFIGURED',503,$request);
+        $statusCounts=DB::table('users')->select('status',DB::raw('count(*) as count'))->groupBy('status')->pluck('count','status');
+        $activeMemberships=Schema::hasTable('user_tenant_memberships') ? DB::table('user_tenant_memberships as m')->join('tenants as t','t.id','=','m.tenant_id')->where('t.is_active',true)->distinct('m.user_id')->count('m.user_id') : null;
+        $multiWorkspace=Schema::hasTable('user_tenant_memberships') ? DB::table('user_tenant_memberships')->select('user_id')->groupBy('user_id')->havingRaw('count(*) > 1')->count() : null;
+        $platformAdmins=Schema::hasTable('user_role_assignments') && Schema::hasTable('roles') ? DB::table('user_role_assignments as a')->join('roles as r','r.id','=','a.role_id')->where('r.name','platform_administrator')->distinct('a.user_id')->count('a.user_id') : null;
+        $mfaRequired=Schema::hasTable('user_mfa_settings') ? DB::table('user_mfa_settings')->where('enforcement_required',true)->count() : null;
+        $mfaEnrolled=Schema::hasTable('user_mfa_settings') ? DB::table('user_mfa_settings')->whereNotNull('confirmed_at')->whereNull('disabled_at')->count() : null;
+        $pendingInvitations=Schema::hasTable('user_invitations') ? DB::table('user_invitations')->where('status','pending')->where('expires_at','>',now())->count() : null;
+        $recentSecurityEvents=Schema::hasTable('security_events') ? DB::table('security_events')->where('created_at','>=',now()->subDay())->count() : null;
+        return response()->json(['success'=>true,'data'=>['metrics'=>[
+            'total_users'=>['status'=>'available','value'=>(int)DB::table('users')->count()],
+            'active_users'=>['status'=>'available','value'=>(int)DB::table('users')->where('status','active')->where('is_active',true)->count()],
+            'status_counts'=>['status'=>'available','value'=>$statusCounts],
+            'platform_administrators'=>$this->metricValue($platformAdmins,'user_role_assignments and roles'),
+            'active_tenant_memberships'=>$this->metricValue($activeMemberships,'user_tenant_memberships and active tenants'),
+            'multiple_workspaces'=>$this->metricValue($multiWorkspace,'user_tenant_memberships'),
+            'mfa_required'=>$this->metricValue($mfaRequired,'user_mfa_settings'),
+            'mfa_enrolled'=>$this->metricValue($mfaEnrolled,'user_mfa_settings'),
+            'pending_invitations'=>$this->metricValue($pendingInvitations,'user_invitations'),
+            'recent_security_events'=>$this->metricValue($recentSecurityEvents,'security_events'),
+        ],'definitions'=>['active_users'=>'users with status=active and is_active=true','multiple_workspaces'=>'users with more than one tenant membership','mfa_enrolled'=>'MFA settings with confirmed_at and no disabled_at','recent_security_events'=>'security events created in the previous 24 hours']], 'meta'=>['scope'=>'platform','source'=>'postgresql','request_id'=>$request->header('X-Request-ID')]]);
+    }
+
+    public function userDirectory(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        if (!Schema::hasTable('users')) return $this->error('Identity tables are not configured.','IDENTITY_NOT_CONFIGURED',503,$request);
+        $query=DB::table('users')->select(['users.id','users.name','users.username','users.email','users.status','users.is_active','users.email_verified_at','users.last_login_at','users.created_at','users.updated_at']);
+        if ($request->filled('q')) { $term='%'.$request->string('q')->toString().'%'; $query->where(fn($q)=>$q->where('users.name','ilike',$term)->orWhere('users.email','ilike',$term)->orWhere('users.username','ilike',$term)); }
+        if ($request->filled('status')) $query->where('users.status',$request->string('status')->toString());
+        if ($request->filled('tenant_id') && Schema::hasTable('user_tenant_memberships')) $query->whereExists(fn($q)=>$q->select(DB::raw(1))->from('user_tenant_memberships as m')->whereColumn('m.user_id','users.id')->where('m.tenant_id',$request->string('tenant_id')->toString()));
+        if ($request->filled('role') && Schema::hasTable('user_role_assignments') && Schema::hasTable('roles')) $query->whereExists(fn($q)=>$q->select(DB::raw(1))->from('user_role_assignments as a')->join('roles as r','r.id','=','a.role_id')->whereColumn('a.user_id','users.id')->where('r.name',$request->string('role')->toString()));
+        if ($request->filled('mfa') && Schema::hasTable('user_mfa_settings')) { $mfa=$request->string('mfa')->toString(); $builder=fn($q)=>$q->select(DB::raw(1))->from('user_mfa_settings as m')->whereColumn('m.user_id','users.id')->whereNotNull('m.confirmed_at')->whereNull('m.disabled_at'); if ($mfa==='enrolled') $query->whereExists($builder); if ($mfa==='not_enrolled') $query->whereNotExists($builder); }
+        $sort=$request->string('sort','created_at')->toString(); if (!in_array($sort,['name','email','status','last_login_at','created_at'],true)) $sort='created_at';
+        $query->orderBy($sort,strtolower($request->string('direction','desc')->toString())==='asc'?'asc':'desc');
+        return $this->rows($request,$query);
+    }
+
+    public function userDetails(Request $request, string $id): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        if (!$this->exists('users',$id)) return $this->error('The requested user was not found.','USER_NOT_FOUND',404,$request);
+        $user=DB::table('users')->where('id',$id)->first(['id','name','username','email','status','is_active','email_verified_at','last_login_at','created_at','updated_at']);
+        $memberships=Schema::hasTable('user_tenant_memberships') ? DB::table('user_tenant_memberships as m')->join('tenants as t','t.id','=','m.tenant_id')->leftJoin('roles as mr','mr.id','=','m.role_id')->where('m.user_id',$id)->get(['t.id','t.name','t.slug','t.is_active','mr.name as membership_role']) : collect();
+        $roles=Schema::hasTable('user_role_assignments') && Schema::hasTable('roles') ? DB::table('user_role_assignments as a')->join('roles as r','r.id','=','a.role_id')->leftJoin('tenants as t','t.id','=','a.tenant_id')->leftJoin('hospitals as h','h.id','=','a.hospital_id')->leftJoin('branches as b','b.id','=','a.branch_id')->where('a.user_id',$id)->get(['a.id','r.id as role_id','r.name as role','a.tenant_id','t.name as tenant_name','a.hospital_id','h.name as hospital_name','a.branch_id','b.name as branch_name','a.created_at']) : collect();
+        $permissions=Schema::hasTable('role_permissions') && Schema::hasTable('permissions') && Schema::hasTable('user_role_assignments') ? DB::table('permissions as p')->join('role_permissions as rp','rp.permission_id','=','p.id')->join('user_role_assignments as a','a.role_id','=','rp.role_id')->where('a.user_id',$id)->distinct()->pluck('p.name')->values() : collect();
+        $mfa=Schema::hasTable('user_mfa_settings') ? DB::table('user_mfa_settings')->where('user_id',$id)->first(['method','confirmed_at','disabled_at','enforcement_required','updated_at']) : null;
+        $sessions=Schema::hasTable('sessions') ? DB::table('sessions')->where('user_id',$id)->orderByDesc('last_active_at')->limit(25)->get(['ip_address','user_agent','last_active_at','expires_at','revoked_at','created_at']) : collect();
+        $events=Schema::hasTable('security_events') ? DB::table('security_events')->where('subject_user_id',$id)->orderByDesc('created_at')->limit(25)->get(['id','event_type','outcome','tenant_id','created_at']) : collect();
+        return response()->json(['success'=>true,'data'=>compact('user','memberships','roles','permissions','mfa','sessions','events'),'meta'=>['scope'=>'platform','request_id'=>$request->header('X-Request-ID')]]);
+    }
+
+    public function updateUserProfile(Request $request, string $id): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        if (!$this->exists('users',$id)) return $this->error('The requested user was not found.','USER_NOT_FOUND',404,$request);
+        $data=$request->validate(['name'=>'sometimes|required|string|max:160','username'=>'nullable|string|max:120|alpha_dash','locale'=>'nullable|in:en,my','timezone'=>'nullable|string|max:64']);
+        if (array_key_exists('username',$data) && $data['username'] !== null && DB::table('users')->whereRaw('lower(username) = ?',[strtolower($data['username'])])->where('id','<>',$id)->exists()) return $this->error('That username is already in use.','USERNAME_ALREADY_IN_USE',409,$request);
+        DB::transaction(function() use($data,$id,$request): void { $userFields=array_intersect_key($data,array_flip(['name','username'])); if($userFields) DB::table('users')->where('id',$id)->update(array_merge($userFields,['updated_at'=>now()])); $preferenceFields=array_intersect_key($data,array_flip(['locale','timezone'])); if($preferenceFields && Schema::hasTable('user_preferences')) DB::table('user_preferences')->updateOrInsert(['user_id'=>$id],array_merge($preferenceFields,['updated_at'=>now()])); $this->audit($request,'user.profile_updated','user',$id); });
+        return response()->json(['success'=>true,'message'=>'User profile updated.','data'=>DB::table('users')->where('id',$id)->first(['id','name','username','email','status','is_active','email_verified_at','last_login_at','created_at','updated_at'])]);
+    }
+
     public function featureFlagDirectory(Request $request): JsonResponse
     {
         if (!$this->authorized($request)) return $this->forbidden($request);
@@ -428,6 +493,11 @@ class PlatformAdminController
     {
         if (!Schema::hasTable('security_events')) return ['status'=>'not_available','reason'=>'Security event table is not configured.'];
         return ['status'=>'available','last_24_hours'=>(int)DB::table('security_events')->whereIn('outcome',['failure','denied'])->where('created_at','>=',now()->subDay())->count()];
+    }
+
+    private function metricValue(?int $value, string $source): array
+    {
+        return $value === null ? ['status'=>'not_available','reason'=>'Required identity source is not configured: '.$source.'.'] : ['status'=>'available','value'=>$value,'source'=>$source];
     }
 
     private function date(string $value, $fallback)

@@ -59,6 +59,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/platform/onboarding/applications/{id}/submit', [PlatformAdminController::class, 'submitOnboardingApplication'])->whereUuid('id');
         Route::get('/platform/billing/overview', [PlatformAdminController::class, 'billingOverview']);
         Route::get('/platform/modules/overview', [PlatformAdminController::class, 'moduleOverview']);
+        Route::get('/platform/identity/overview', [PlatformAdminController::class, 'identityOverview']);
+        Route::get('/platform/users', [PlatformAdminController::class, 'userDirectory']);
+        Route::get('/platform/users/{id}', [PlatformAdminController::class, 'userDetails'])->whereUuid('id');
+        Route::patch('/platform/users/{id}', [PlatformAdminController::class, 'updateUserProfile'])->whereUuid('id');
         Route::get('/platform/feature-flags', [PlatformAdminController::class, 'featureFlagDirectory']);
         Route::post('/platform/feature-flags', [PlatformAdminController::class, 'createFeatureFlag']);
         Route::patch('/platform/feature-flags/{id}', [PlatformAdminController::class, 'updateFeatureFlag'])->whereUuid('id');
