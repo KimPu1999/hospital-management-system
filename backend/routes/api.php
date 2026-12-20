@@ -42,6 +42,9 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/auth/me', [AuthController::class, 'me']);
+        Route::get('/auth/mfa/status', [AuthController::class, 'mfaStatus']);
+        Route::get('/auth/sessions', [AuthController::class, 'sessions']);
+        Route::post('/auth/change-password', [AuthController::class, 'changePassword']);
     });
     Route::middleware('auth:sanctum')->get('/auth/contexts', [TenantContextController::class, 'index']);
     Route::middleware('auth:sanctum')->post('/auth/contexts/select', [TenantContextController::class, 'select']);
@@ -65,9 +68,6 @@ Route::prefix('v1')->group(function () {
         Route::get('/public/'.$resource, [CommunicationsController::class, 'publicIndex'])->defaults('resource',$resource);
     }
     Route::middleware(['auth:sanctum', 'tenant.context'])->group(function () {
-        Route::get('/auth/mfa/status', [AuthController::class, 'mfaStatus']);
-        Route::get('/auth/sessions', [AuthController::class, 'sessions']);
-        Route::post('/auth/change-password', [AuthController::class, 'changePassword']);
         Route::post('/files', [StoredFileController::class, 'store']);
         Route::get('/files/{id}/download', [StoredFileController::class, 'download'])->whereUuid('id');
         Route::get('/files/{id}/preview', [StoredFileController::class, 'preview'])->whereUuid('id');
@@ -444,7 +444,7 @@ Route::prefix('v1')->group(function () {
             }
         }
     });
-    Route::post('/auth/forgot-password', fn()=>response()->json(['success'=>true,'message'=>'If the account exists, recovery instructions will be sent.']));
-    Route::post('/auth/reset-password', fn()=>response()->json(['success'=>true,'message'=>'Password reset request accepted for processing.']));
+    Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
+    Route::post('/auth/reset-password', [AuthController::class, 'resetPassword']);
 });
 

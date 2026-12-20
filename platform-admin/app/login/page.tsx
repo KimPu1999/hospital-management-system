@@ -1,6 +1,7 @@
 'use client';
 
 import {FormEvent, useState} from 'react';
+import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {api, ApiError} from '../../lib/api';
 
@@ -10,6 +11,7 @@ export default function PlatformLogin() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -32,7 +34,8 @@ export default function PlatformLogin() {
       {error && <div className="admin-login-error" role="alert">{error}</div>}
       <form onSubmit={submit}>
         <label>Email address<input type="email" autoComplete="username" value={email} onChange={event => setEmail(event.target.value)} required /></label>
-        <label>Password<input type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /></label>
+        <label>Password<div className="platform-password-field"><input type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /><button type="button" onClick={() => setShowPassword(value => !value)}>{showPassword ? 'Hide' : 'Show'}</button></div></label>
+        <Link className="platform-forgot-link" href="/forgot-password">Forgot password?</Link>
         <button className="admin-login-button" type="submit" disabled={loading}>{loading ? 'Signing in…' : 'Sign in securely'}</button>
       </form>
     </section>

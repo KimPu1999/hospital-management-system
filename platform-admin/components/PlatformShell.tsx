@@ -15,12 +15,13 @@ const links = [
 export default function PlatformShell({children}:{children:React.ReactNode}) {
   const pathname = usePathname();
   const router = useRouter();
-  const [checking, setChecking] = useState(pathname !== '/login');
+  const isPublicAuthPage = pathname === '/login' || pathname === '/forgot-password';
+  const [checking, setChecking] = useState(!isPublicAuthPage);
   const [userName, setUserName] = useState('Platform administrator');
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
-    if (pathname === '/login') { setChecking(false); return; }
+    if (pathname === '/login' || pathname === '/forgot-password') { setChecking(false); return; }
     let active = true;
     api<{data?:{user?:{name?:string}}}>('/auth/me').then(result => {
       if (active) setUserName(result.data?.user?.name ?? 'Platform administrator');
@@ -30,7 +31,7 @@ export default function PlatformShell({children}:{children:React.ReactNode}) {
     return () => { active = false; };
   }, [pathname, router]);
 
-  if (pathname === '/login') return <>{children}</>;
+  if (isPublicAuthPage) return <>{children}</>;
   if (checking) return <main className="admin-loading"><p>Checking secure platform session…</p></main>;
 
   async function logout() {

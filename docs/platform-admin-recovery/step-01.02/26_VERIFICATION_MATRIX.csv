@@ -1,0 +1,14 @@
+Feature,Endpoint,Status,Evidence
+Login page,/login,PASS,Production build route
+CSRF,/sanctum/csrf-cookie,PASS,HTTP 204
+Invalid credentials,/api/v1/auth/login,PASS,HTTP 401 generic error
+Current user,/api/v1/auth/me,NOT VERIFIED,No valid account session used
+Roles permissions,/api/v1/auth/me,NOT VERIFIED,No valid account session used
+MFA,auth/mfa,NOT IMPLEMENTED,TOTP dependency absent
+Sessions,/api/v1/auth/sessions,NOT VERIFIED,No valid account session used
+Logout,/api/v1/auth/logout,NOT VERIFIED,No valid account session used
+Forgot password,/api/v1/auth/forgot-password,BLOCKED,Trusted mailer unavailable
+Reset password,/api/v1/auth/reset-password,NOT VERIFIED,No delivered token
+Change password,/api/v1/auth/change-password,NOT VERIFIED,No valid account session used
+CORS,preflight 3001,PASS,HTTP 204 exact origin
+Browser E2E,all,BLOCKED,Browser control unavailable
