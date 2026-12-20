@@ -1,0 +1,10 @@
+.admin-logout {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--muted);
+  padding: 7px 10px;
+  font-size: 11px;
+}
+
+.admin-logout:disabled { opacity: .6; }

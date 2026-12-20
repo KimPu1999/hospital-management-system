@@ -39,6 +39,10 @@ Route::prefix('v1')->group(function () {
     Route::get('/ready', [HealthController::class, 'ready']);
     Route::get('/version', [HealthController::class, 'version']);
     Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/auth/logout', [AuthController::class, 'logout']);
+        Route::get('/auth/me', [AuthController::class, 'me']);
+    });
     Route::middleware('auth:sanctum')->get('/auth/contexts', [TenantContextController::class, 'index']);
     Route::middleware('auth:sanctum')->post('/auth/contexts/select', [TenantContextController::class, 'select']);
     Route::middleware('auth:sanctum')->group(function () {
@@ -47,6 +51,7 @@ Route::prefix('v1')->group(function () {
             if (in_array($resource, ['tenants','organizations','hospitals','branches'], true)) {
                 Route::post('/platform/'.$resource, [PlatformAdminController::class, 'store'])->defaults('resource', $resource);
                 Route::get('/platform/'.$resource.'/{id}', [PlatformAdminController::class, 'show'])->defaults('resource', $resource)->whereUuid('id');
+                Route::patch('/platform/'.$resource.'/{id}', [PlatformAdminController::class, 'update'])->defaults('resource', $resource)->whereUuid('id');
             }
         }
     });
@@ -60,8 +65,6 @@ Route::prefix('v1')->group(function () {
         Route::get('/public/'.$resource, [CommunicationsController::class, 'publicIndex'])->defaults('resource',$resource);
     }
     Route::middleware(['auth:sanctum', 'tenant.context'])->group(function () {
-        Route::post('/auth/logout', [AuthController::class, 'logout']);
-        Route::get('/auth/me', [AuthController::class, 'me']);
         Route::get('/auth/mfa/status', [AuthController::class, 'mfaStatus']);
         Route::get('/auth/sessions', [AuthController::class, 'sessions']);
         Route::post('/auth/change-password', [AuthController::class, 'changePassword']);

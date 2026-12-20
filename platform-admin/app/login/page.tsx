@@ -1,0 +1,40 @@
+'use client';
+
+import {FormEvent, useState} from 'react';
+import {useRouter} from 'next/navigation';
+import {api, ApiError} from '../../lib/api';
+
+export default function PlatformLogin() {
+  const router = useRouter();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (loading) return;
+    setLoading(true); setError('');
+    try {
+      await api('/auth/login', {method: 'POST', body: JSON.stringify({email: email.trim().toLowerCase(), password})});
+      router.replace('/dashboard');
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : 'Unable to sign in securely.');
+    } finally { setLoading(false); }
+  }
+
+  return <main className="platform-login">
+    <section className="platform-login-card" aria-labelledby="platform-login-title">
+      <div className="admin-brand"><span className="admin-brand-mark">✚</span><span>MEDICORE</span></div>
+      <p className="admin-eyebrow">PLATFORM ADMINISTRATION</p>
+      <h1 id="platform-login-title">Sign in to the control plane</h1>
+      <p className="muted">Platform administrator access is restricted to authenticated, authorized accounts.</p>
+      {error && <div className="admin-login-error" role="alert">{error}</div>}
+      <form onSubmit={submit}>
+        <label>Email address<input type="email" autoComplete="username" value={email} onChange={event => setEmail(event.target.value)} required /></label>
+        <label>Password<input type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /></label>
+        <button className="admin-login-button" type="submit" disabled={loading}>{loading ? 'Signing in…' : 'Sign in securely'}</button>
+      </form>
+    </section>
+  </main>;
+}

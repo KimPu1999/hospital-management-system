@@ -26,7 +26,7 @@ class PlatformAdminController
         $definition = $this->definitions[$resource] ?? null;
         if (!$definition) return $this->error('Platform resource is not configured.', 'PLATFORM_RESOURCE_NOT_CONFIGURED', 404, $request);
         $query = DB::table($definition['table'])->orderByDesc('created_at');
-        if ($request->filled('q')) { $term='%'.$request->string('q')->toString().'%'; $query->where(fn($q)=>$q->where('name','ilike',$term)->orWhere('slug','ilike',$term)->orWhere('code','ilike',$term)); }
+        if ($request->filled('q')) { $term='%'.$request->string('q')->toString().'%'; $columns=$this->columns($definition['table']); $query->where(function($q) use ($columns,$term) { foreach (['name','slug','code','legal_name','display_name','contact_email'] as $column) if (in_array($column,$columns,true)) $q->orWhere($column,'ilike',$term); }); }
         if ($request->filled('status') && in_array('status', $this->columns($definition['table']), true)) $query->where('status',$request->string('status')->toString());
         return $this->rows($request, $query);
     }
@@ -50,6 +50,32 @@ class PlatformAdminController
         if (!$this->authorized($request)) return $this->forbidden($request);
         $definition=$this->definitions[$resource] ?? null; if(!$definition) return $this->error('Platform resource is not configured.','PLATFORM_RESOURCE_NOT_CONFIGURED',404,$request);
         $row=DB::table($definition['table'])->where('id',$id)->first(); return $row ? response()->json(['success'=>true,'data'=>$row]) : $this->error('Record not found.','NOT_FOUND',404,$request);
+    }
+
+    public function update(Request $request, string $resource, string $id): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        $definition=$this->definitions[$resource] ?? null;
+        if (!$definition) return $this->error('Platform resource is not configured.','PLATFORM_RESOURCE_NOT_CONFIGURED',404,$request);
+        $allowed = match ($resource) {
+            'tenants' => ['name','slug','is_active','status'],
+            'organizations' => ['name'],
+            'hospitals' => ['organization_id','name','code'],
+            'branches' => ['hospital_id','name','code'],
+            default => [],
+        };
+        $data=$request->only($allowed);
+        if ($data===[]) return $this->error('No editable fields were supplied.','VALIDATION_ERROR',422,$request);
+        if (array_key_exists('organization_id',$data) && $data['organization_id']!==null && !$this->exists('organizations',$data['organization_id'])) return $this->error('Organization context is invalid.','REFERENCE_NOT_FOUND',422,$request);
+        if (array_key_exists('hospital_id',$data) && !$this->exists('hospitals',$data['hospital_id'])) return $this->error('Hospital context is invalid.','REFERENCE_NOT_FOUND',422,$request);
+        try {
+            $updated=DB::table($definition['table'])->where('id',$id)->update(array_merge($data,['updated_at'=>now()]));
+            if (!$updated) return $this->error('Record not found.','NOT_FOUND',404,$request);
+            $this->audit($request,'platform.update',$resource,$id);
+            return response()->json(['success'=>true,'message'=>ucfirst($resource).' updated','data'=>DB::table($definition['table'])->where('id',$id)->first()]);
+        } catch (Illuminate\Database\QueryException $e) {
+            return $this->error(str_contains(strtolower($e->getMessage()),'unique')?'A duplicate platform identifier already exists.':'The platform record could not be updated.',str_contains(strtolower($e->getMessage()),'unique')?'DUPLICATE_RECORD':'DATABASE_VALIDATION_ERROR',409,$request);
+        }
     }
 
     private function dashboard(): array

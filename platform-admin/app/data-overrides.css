@@ -1,0 +1,11 @@
+.admin-form-card { margin-top: 24px; }
+.admin-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.admin-toolbar input { flex: 1; min-width: 220px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+.admin-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+.admin-form label { display: grid; gap: 6px; font-size: 12px; font-weight: 700; }
+.admin-form input { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+.admin-form button { grid-column: 1 / -1; justify-self: start; }
+.admin-secondary-button,.admin-table-action { border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--primary-dark); padding: 8px 11px; font-size: 12px; font-weight: 700; }
+.admin-table-action { border: 0; padding: 4px 7px; }
+.success-text { color: #15803d; }
+@media (max-width: 760px) { .admin-form { grid-template-columns: 1fr; } }
