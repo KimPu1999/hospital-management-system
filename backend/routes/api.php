@@ -43,6 +43,7 @@ use App\Http\Controllers\Api\PatientRadiologyController;
 use App\Http\Controllers\Api\PatientAdmissionController;
 use App\Http\Controllers\Api\PatientBillingController;
 use App\Http\Controllers\Api\PatientCommunicationsController;
+use App\Http\Controllers\Api\PatientTelemedicineController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -285,6 +286,22 @@ Route::prefix('v1')->group(function () {
         Route::post('/patient/conversations/{id}/messages', [PatientCommunicationsController::class, 'sendMessage'])->whereUuid('id');
         Route::post('/patient/conversations/{id}/read', [PatientCommunicationsController::class, 'conversation'])->whereUuid('id');
         Route::get('/patient/announcements', [PatientCommunicationsController::class, 'announcements']);
+
+        // Phase 40: patient telemedicine boundary. Appointment, identity,
+        // consent and clinical release checks are server-side. Room access is
+        // disabled until an approved media provider is configured.
+        Route::get('/patient/telemedicine/dashboard', [PatientTelemedicineController::class, 'dashboard']);
+        Route::get('/patient/telemedicine/doctors', [PatientTelemedicineController::class, 'doctors']);
+        Route::get('/patient/telemedicine/appointments', [PatientTelemedicineController::class, 'appointments']);
+        Route::get('/patient/telemedicine/appointments/{id}', [PatientTelemedicineController::class, 'appointmentDetails'])->whereUuid('id');
+        Route::post('/patient/telemedicine/appointments/{id}/check-in', [PatientTelemedicineController::class, 'checkIn'])->whereUuid('id');
+        Route::get('/patient/telemedicine/appointments/{id}/consent', [PatientTelemedicineController::class, 'consent'])->whereUuid('id');
+        Route::post('/patient/telemedicine/appointments/{id}/consent', [PatientTelemedicineController::class, 'recordConsent'])->whereUuid('id');
+        Route::get('/patient/telemedicine/appointments/{id}/waiting-room', [PatientTelemedicineController::class, 'waitingRoom'])->whereUuid('id');
+        Route::post('/patient/telemedicine/sessions/{id}/join', [PatientTelemedicineController::class, 'joinSession'])->whereUuid('id');
+        Route::post('/patient/telemedicine/sessions/{id}/leave', [PatientTelemedicineController::class, 'leaveSession'])->whereUuid('id');
+        Route::get('/patient/telemedicine/consultations/{id}/summary', [PatientTelemedicineController::class, 'summary'])->whereUuid('id');
+        Route::get('/patient/telemedicine/consultations/{id}/documents', [PatientTelemedicineController::class, 'documents'])->whereUuid('id');
 
         Route::post('/files', [StoredFileController::class, 'store']);
         Route::get('/files/{id}/download', [StoredFileController::class, 'download'])->whereUuid('id');

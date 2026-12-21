@@ -1,2 +1,3 @@
-import PortalFoundationPage from '../../components/PortalFoundationPage';
-export default function Telemedicine() { return <PortalFoundationPage title="Telemedicine" description="Telemedicine sessions will appear only after verified scheduling and consent." />; }
+import PatientTelemedicinePage from '../../components/PatientTelemedicinePage';
+export const dynamic = 'force-dynamic';
+export default function Telemedicine() { return <PatientTelemedicinePage />; }
