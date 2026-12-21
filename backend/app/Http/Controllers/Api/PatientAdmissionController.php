@@ -185,6 +185,13 @@ final class PatientAdmissionController
         return $this->ok($request, ['available' => false, 'summary' => null, 'message' => 'Admission billing is shown only from the canonical billing service after patient-level release. Payment status never changes clinical discharge state.']);
     }
 
+    public function visitorInformation(Request $request, string $id): JsonResponse
+    {
+        $context = $this->context($request); if (! $context) return $this->forbidden($request);
+        if (! $this->admissionQuery($context)->where('e.id', $id)->exists()) return $this->error($request, 'Admission not found.', 'NOT_FOUND', 404);
+        return $this->ok($request, ['available'=>false,'policy'=>null,'message'=>'Visitor and ward guidelines are shown only from approved hospital policy content. No universal visiting hours are inferred.']);
+    }
+
     public function serviceRequests(Request $request, string $id): JsonResponse
     {
         $context = $this->context($request);

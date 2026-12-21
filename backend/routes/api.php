@@ -41,6 +41,8 @@ use App\Http\Controllers\Api\PatientMedicationController;
 use App\Http\Controllers\Api\PatientLaboratoryController;
 use App\Http\Controllers\Api\PatientRadiologyController;
 use App\Http\Controllers\Api\PatientAdmissionController;
+use App\Http\Controllers\Api\PatientBillingController;
+use App\Http\Controllers\Api\PatientCommunicationsController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -228,8 +230,13 @@ Route::prefix('v1')->group(function () {
         Route::get('/patient/admissions/{id}/care-summary', [PatientAdmissionController::class, 'careSummary'])->whereUuid('id');
         Route::get('/patient/admissions/{id}/care-plan', [PatientAdmissionController::class, 'carePlan'])->whereUuid('id');
         Route::get('/patient/admissions/{id}/medications', [PatientAdmissionController::class, 'medications'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/meals', [PatientAdmissionController::class, 'mealRequests'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/services', [PatientAdmissionController::class, 'serviceRequests'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/visitors', [PatientAdmissionController::class, 'visitorInformation'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/guidelines', [PatientAdmissionController::class, 'visitorInformation'])->whereUuid('id');
         Route::get('/patient/admissions/{id}/transfers', [PatientAdmissionController::class, 'transfers'])->whereUuid('id');
         Route::get('/patient/admissions/{id}/discharge', [PatientAdmissionController::class, 'discharge'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/discharge-plan', [PatientAdmissionController::class, 'discharge'])->whereUuid('id');
         Route::get('/patient/admissions/{id}/discharge-summary', [PatientAdmissionController::class, 'dischargeSummary'])->whereUuid('id');
         Route::get('/patient/admissions/{id}/discharge-medications', [PatientAdmissionController::class, 'dischargeMedications'])->whereUuid('id');
         Route::get('/patient/admissions/{id}/discharge-document', [PatientAdmissionController::class, 'dischargeDocument'])->whereUuid('id');
@@ -240,6 +247,44 @@ Route::prefix('v1')->group(function () {
         Route::post('/patient/admissions/{id}/service-requests', [PatientAdmissionController::class, 'createServiceRequest'])->whereUuid('id');
         Route::get('/patient/admissions/{id}/meal-requests', [PatientAdmissionController::class, 'mealRequests'])->whereUuid('id');
         Route::post('/patient/admissions/{id}/meal-requests', [PatientAdmissionController::class, 'createMealRequest'])->whereUuid('id');
+
+        // Phase 38: patient billing/payment/insurance read boundary. Payment
+        // creation remains disabled until an official verified provider exists.
+        Route::get('/patient/billing/summary', [PatientBillingController::class, 'summary']);
+        Route::get('/patient/billing/invoices', [PatientBillingController::class, 'invoices']);
+        Route::get('/patient/billing/invoices/{id}', [PatientBillingController::class, 'invoice'])->whereUuid('id');
+        Route::get('/patient/billing/invoices/{id}/pdf', [PatientBillingController::class, 'document'])->whereUuid('id');
+        Route::get('/patient/billing/outstanding', [PatientBillingController::class, 'invoices']);
+        Route::get('/patient/billing/payment-methods', [PatientBillingController::class, 'paymentMethods']);
+        Route::post('/patient/billing/payment-intents', [PatientBillingController::class, 'paymentIntent']);
+        Route::get('/patient/billing/payments', [PatientBillingController::class, 'payments']);
+        Route::get('/patient/billing/payments/{id}', [PatientBillingController::class, 'paymentDetails'])->whereUuid('id');
+        Route::get('/patient/billing/deposits', [PatientBillingController::class, 'deposits']);
+        Route::get('/patient/billing/receipts', [PatientBillingController::class, 'receipts']);
+        Route::get('/patient/billing/receipts/{id}', [PatientBillingController::class, 'receiptDetails'])->whereUuid('id');
+        Route::get('/patient/billing/receipts/{id}/pdf', [PatientBillingController::class, 'receiptDocument'])->whereUuid('id');
+        Route::get('/patient/billing/insurance', [PatientBillingController::class, 'insurance']);
+        Route::get('/patient/billing/insurance/claims', [PatientBillingController::class, 'insurance']);
+        Route::get('/patient/billing/refunds', [PatientBillingController::class, 'refunds']);
+        Route::post('/patient/billing/refunds', [PatientBillingController::class, 'refundRequest']);
+
+        // Phase 39: patient notification, messaging and announcement boundary.
+        Route::get('/patient/notifications', [PatientCommunicationsController::class, 'notifications']);
+        Route::get('/patient/notifications/unread-count', [PatientCommunicationsController::class, 'unreadCount']);
+        Route::post('/patient/notifications/mark-all-read', [PatientCommunicationsController::class, 'action'])->defaults('action','mark-all-read')->defaults('id','all');
+        Route::get('/patient/notifications/{id}', [PatientCommunicationsController::class, 'notification'])->whereUuid('id');
+        Route::post('/patient/notifications/{id}/read', [PatientCommunicationsController::class, 'action'])->defaults('action','read')->whereUuid('id');
+        Route::post('/patient/notifications/{id}/unread', [PatientCommunicationsController::class, 'action'])->defaults('action','unread')->whereUuid('id');
+        Route::post('/patient/notifications/{id}/archive', [PatientCommunicationsController::class, 'action'])->defaults('action','archive')->whereUuid('id');
+        Route::get('/patient/notification-preferences', [PatientCommunicationsController::class, 'preferences']);
+        Route::put('/patient/notification-preferences', [PatientCommunicationsController::class, 'updatePreferences']);
+        Route::get('/patient/conversations', [PatientCommunicationsController::class, 'conversations']);
+        Route::post('/patient/conversations', [PatientCommunicationsController::class, 'createConversation']);
+        Route::get('/patient/conversations/{id}', [PatientCommunicationsController::class, 'conversation'])->whereUuid('id');
+        Route::get('/patient/conversations/{id}/messages', [PatientCommunicationsController::class, 'conversation'])->whereUuid('id');
+        Route::post('/patient/conversations/{id}/messages', [PatientCommunicationsController::class, 'sendMessage'])->whereUuid('id');
+        Route::post('/patient/conversations/{id}/read', [PatientCommunicationsController::class, 'conversation'])->whereUuid('id');
+        Route::get('/patient/announcements', [PatientCommunicationsController::class, 'announcements']);
 
         Route::post('/files', [StoredFileController::class, 'store']);
         Route::get('/files/{id}/download', [StoredFileController::class, 'download'])->whereUuid('id');

@@ -1,2 +1,2 @@
-import PortalFoundationPage from '../../components/PortalFoundationPage';
-export default function AdmissionBilling() { return <PortalFoundationPage title="Admission billing" description="Billing information is shown only from the canonical billing service after patient-level authorization." />; }
+import PatientBillingPage from '../../components/PatientBillingPage';
+export default function AdmissionBilling() { return <PatientBillingPage title="Billing dashboard" subtitle="Canonical posted invoices, verified payments, deposits and insurance state." endpoint="/patient/billing/summary" empty="No authorized billing account is available." />; }
