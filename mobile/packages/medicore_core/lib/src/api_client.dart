@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'models.dart';
@@ -31,10 +33,16 @@ class MedicoreApiClient {
     return decoded;
   }
 
-  Future<Map<String, dynamic>> login(String email, String password) => request('/mobile/auth/login', method: 'POST', body: {'email': email, 'password': password});
+  Future<Map<String, dynamic>> login(String email, String password) async { final reference = await installationReference(); return request('/mobile/auth/login', method: 'POST', body: {'email': email, 'password': password, 'device_reference': reference, 'platform': Platform.isIOS ? 'ios' : 'android', 'device_name': 'MEDICORE Patient'}); }
+  Future<Map<String, dynamic>> register(String name, String email, String password) => request('/mobile/auth/register', method: 'POST', body: {'name': name, 'email': email, 'password': password, 'password_confirmation': password, 'terms_accepted': true, 'privacy_acknowledged': true});
   Future<Map<String, dynamic>> me() => request('/mobile/auth/me');
   Future<Map<String, dynamic>> contexts() => request('/patient/contexts');
   Future<Map<String, dynamic>> notificationCapabilities() => request('/patient/notification-capabilities');
+  Future<Map<String, dynamic>> sessions() => request('/mobile/security/sessions');
+  Future<void> revokeSession(String id) async { await request('/mobile/security/sessions/$id', method: 'DELETE'); }
+  Future<Map<String, dynamic>> identity() => request('/mobile/patient/identity');
+  Future<Map<String, dynamic>> createIdentityRequest(String method) => request('/mobile/patient/identity/requests', method: 'POST', body: {'method': method});
+  Future<String> installationReference() async { var value = await storage.read(key: 'medicore_installation_reference'); if (value == null || value.isEmpty) { final random = Random.secure(); value = List<String>.generate(24, (_) => random.nextInt(16).toRadixString(16)).join(); await storage.write(key: 'medicore_installation_reference', value: value); } return value; }
   Future<void> setContext({required String tenantId, String? hospitalId, String? branchId}) async { await storage.write(key: 'medicore_tenant_id', value: tenantId); if (hospitalId == null) { await storage.delete(key: 'medicore_hospital_id'); } else { await storage.write(key: 'medicore_hospital_id', value: hospitalId); } if (branchId == null) { await storage.delete(key: 'medicore_branch_id'); } else { await storage.write(key: 'medicore_branch_id', value: branchId); } }
   Future<void> logout() async { try { await request('/mobile/auth/logout', method: 'POST'); } finally { await storage.delete(key: tokenKey); await storage.delete(key: 'medicore_tenant_id'); await storage.delete(key: 'medicore_hospital_id'); await storage.delete(key: 'medicore_branch_id'); } }
 }

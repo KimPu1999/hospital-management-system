@@ -107,20 +107,30 @@ Route::prefix('v1')->group(function () {
         Route::post('/patient/auth/'.$action, [PatientPortalController::class, 'auth'])->defaults('action',$action);
     }
     Route::get('/patient-portal/health', [PatientPortalController::class, 'health']);
+    Route::post('/mobile/auth/register', [MobilePatientController::class, 'register']);
     Route::post('/mobile/auth/login', [MobilePatientController::class, 'login']);
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::post('/mobile/auth/logout', [MobilePatientController::class, 'logout']);
         Route::get('/mobile/auth/me', [MobilePatientController::class, 'me']);
+        Route::get('/mobile/auth/session', [MobilePatientController::class, 'me']);
+        Route::get('/mobile/security/sessions', [MobilePatientController::class, 'sessions']);
+        Route::delete('/mobile/security/sessions/{id}', [MobilePatientController::class, 'revokeSession'])->whereUuid('id');
         Route::get('/patient/contexts', [MobilePatientController::class, 'contexts']);
         Route::get('/patient/dashboard', [MobilePatientController::class, 'dashboard']);
         Route::get('/patient/notification-capabilities', [MobilePatientController::class, 'notificationCapabilities']);
         Route::get('/mobile/devices', [MobilePatientController::class, 'devices']);
         Route::post('/mobile/devices', [MobilePatientController::class, 'registerDevice']);
         Route::delete('/mobile/devices/{id}', [MobilePatientController::class, 'revokeDevice'])->whereUuid('id');
+        Route::get('/mobile/patient/identity', [MobilePatientController::class, 'identity']);
+        Route::post('/mobile/patient/identity/requests', [MobilePatientController::class, 'createIdentityRequest']);
+        Route::get('/mobile/patient/identity/requests/{id}', [MobilePatientController::class, 'identityRequest'])->whereUuid('id');
         Route::get('/mobile/push-subscriptions', [MobilePatientController::class, 'notificationCapabilities']);
         Route::post('/mobile/push-subscriptions', [MobilePatientController::class, 'pushUnavailable']);
         Route::delete('/mobile/push-subscriptions/{id}', [MobilePatientController::class, 'pushUnavailable'])->whereUuid('id');
     });
+    foreach (['email/request','email/verify','phone/request','phone/verify','mfa/verify','mfa/enroll','mfa/confirm','mfa/recovery','forgot-password','reset-password','recovery/request'] as $action) {
+        Route::post('/mobile/auth/'.$action, [MobilePatientController::class, 'verificationUnavailable']);
+    }
     Route::middleware(['web', 'auth:sanctum', 'revoked.session'])->prefix('patient-portal')->group(function (): void {
         Route::get('/me', [PatientPortalController::class, 'me']);
         Route::get('/context', [PatientPortalController::class, 'context']);
