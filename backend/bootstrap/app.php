@@ -15,7 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withBroadcasting(__DIR__.'/../routes/channels.php', ['middleware' => ['api', 'auth:sanctum']])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
-        $middleware->alias(['tenant.context' => \App\Http\Middleware\ResolveTenantContext::class]);
+        $middleware->alias([
+            'tenant.context' => \App\Http\Middleware\ResolveTenantContext::class,
+            'revoked.session' => \App\Http\Middleware\RejectRevokedSession::class,
+        ]);
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

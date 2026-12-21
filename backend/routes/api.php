@@ -46,12 +46,13 @@ use App\Http\Controllers\Api\PatientCommunicationsController;
 use App\Http\Controllers\Api\PatientTelemedicineController;
 use App\Http\Controllers\Api\PatientHealthController;
 use App\Http\Controllers\Api\PatientSupportController;
+use App\Http\Controllers\Api\PatientSettingsController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
     Route::get('/version', [HealthController::class, 'version']);
     Route::middleware('web')->post('/auth/login', [AuthController::class, 'login']);
-    Route::middleware(['web', 'auth:sanctum'])->group(function () {
+    Route::middleware(['web', 'auth:sanctum', 'revoked.session'])->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::get('/auth/mfa/status', [AuthController::class, 'mfaStatus']);
@@ -104,11 +105,42 @@ Route::prefix('v1')->group(function () {
         Route::post('/patient/auth/'.$action, [PatientPortalController::class, 'auth'])->defaults('action',$action);
     }
     Route::get('/patient-portal/health', [PatientPortalController::class, 'health']);
-    Route::middleware(['web', 'auth:sanctum'])->prefix('patient-portal')->group(function (): void {
+    Route::middleware(['web', 'auth:sanctum', 'revoked.session'])->prefix('patient-portal')->group(function (): void {
         Route::get('/me', [PatientPortalController::class, 'me']);
         Route::get('/context', [PatientPortalController::class, 'context']);
         Route::get('/preferences', [PatientPortalController::class, 'preferences']);
         Route::patch('/preferences', [PatientPortalController::class, 'updatePreferences']);
+    });
+    // Phase 43: account-scoped patient settings. The controller resolves the
+    // portal account's tenant and never trusts a client-supplied patient id.
+    Route::middleware(['web', 'auth:sanctum', 'revoked.session'])->prefix('patient')->group(function (): void {
+        Route::get('/settings', [PatientSettingsController::class, 'summary']);
+        Route::get('/settings/preferences', [PatientSettingsController::class, 'preferences']);
+        Route::patch('/settings/preferences', [PatientSettingsController::class, 'updatePreferences']);
+        Route::post('/security/email/change', [PatientSettingsController::class, 'unavailable']);
+        Route::post('/security/email/verify', [PatientSettingsController::class, 'unavailable']);
+        Route::post('/security/phone/change', [PatientSettingsController::class, 'unavailable']);
+        Route::post('/security/phone/verify', [PatientSettingsController::class, 'unavailable']);
+        Route::post('/security/password/change', [PatientSettingsController::class, 'changePassword']);
+        Route::get('/security/mfa', [AuthController::class, 'mfaStatus']);
+        Route::post('/security/mfa/enroll', [PatientSettingsController::class, 'unavailable']);
+        Route::post('/security/mfa/confirm', [PatientSettingsController::class, 'unavailable']);
+        Route::delete('/security/mfa/{id}', [PatientSettingsController::class, 'unavailable'])->whereUuid('id');
+        Route::post('/security/recovery-codes/regenerate', [PatientSettingsController::class, 'unavailable']);
+        Route::get('/security/sessions', [PatientSettingsController::class, 'sessions']);
+        Route::delete('/security/sessions/{reference}', [PatientSettingsController::class, 'revokeSession'])->whereUuid('reference');
+        Route::post('/security/sessions/revoke-others', [PatientSettingsController::class, 'revokeOthers']);
+        Route::get('/security/devices', [PatientSettingsController::class, 'devices']);
+        Route::delete('/security/devices/{id}', [PatientSettingsController::class, 'revokeDevice'])->whereUuid('id');
+        Route::get('/security/activity', [PatientSettingsController::class, 'activity']);
+        Route::get('/privacy/summary', [PatientSettingsController::class, 'privacySummary']);
+        Route::get('/privacy/access-history', [PatientSettingsController::class, 'accessHistory']);
+        Route::get('/privacy/requests', [PatientSettingsController::class, 'requests']);
+        Route::post('/privacy/requests', [PatientSettingsController::class, 'createRequest']);
+        Route::get('/privacy/exports', [PatientSettingsController::class, 'exports']);
+        Route::post('/privacy/exports', [PatientSettingsController::class, 'createExport']);
+        Route::post('/privacy/sharing/{id}/revoke', [PatientSettingsController::class, 'revokeSharing'])->whereUuid('id');
+        Route::post('/account/deactivation-request', [PatientSettingsController::class, 'createRequest'])->defaults('request_type', 'account_deactivation');
     });
     foreach (['hospitals','hospitals/{slug}','branches','departments','specialties','services','doctors','doctors/{slug}','appointment-availability','health-education','help-center'] as $resource) {
         Route::get('/public/'.$resource, [PatientPortalController::class, 'publicIndex'])->defaults('resource',$resource);
@@ -116,7 +148,7 @@ Route::prefix('v1')->group(function () {
     foreach (['pages/{slug}','navigation','banners','news','announcements','health-education','faq','knowledge-base','sitemap'] as $resource) {
         Route::get('/public/'.$resource, [CommunicationsController::class, 'publicIndex'])->defaults('resource',$resource);
     }
-    Route::middleware(['auth:sanctum', 'tenant.context'])->group(function () {
+    Route::middleware(['auth:sanctum', 'revoked.session', 'tenant.context'])->group(function () {
         // Phase 34 patient queue and released health-record boundaries. These
         // explicit routes must precede the generic patient foundation routes.
         Route::get('/patient/appointments/{id}/check-in/eligibility', [PatientQueueController::class, 'eligibility'])->whereUuid('id');
