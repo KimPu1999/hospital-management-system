@@ -1,9 +1,10 @@
 class MobileAppConfig {
-  const MobileAppConfig({required this.title, required this.role, required this.dashboardPath, required this.tokenKey});
+  const MobileAppConfig({required this.title, required this.role, required this.dashboardPath, required this.tokenKey, this.apiBaseUrl});
   final String title;
   final String role;
   final String dashboardPath;
   final String tokenKey;
+  final String? apiBaseUrl;
 }
 
 class ApiException implements Exception {

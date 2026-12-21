@@ -31,8 +31,10 @@ class MedicoreApiClient {
     return decoded;
   }
 
-  Future<Map<String, dynamic>> login(String email, String password) => request('/auth/login', method: 'POST', body: {'email': email, 'password': password});
-  Future<Map<String, dynamic>> me() => request('/auth/me');
+  Future<Map<String, dynamic>> login(String email, String password) => request('/mobile/auth/login', method: 'POST', body: {'email': email, 'password': password});
+  Future<Map<String, dynamic>> me() => request('/mobile/auth/me');
+  Future<Map<String, dynamic>> contexts() => request('/patient/contexts');
+  Future<Map<String, dynamic>> notificationCapabilities() => request('/patient/notification-capabilities');
   Future<void> setContext({required String tenantId, String? hospitalId, String? branchId}) async { await storage.write(key: 'medicore_tenant_id', value: tenantId); if (hospitalId == null) { await storage.delete(key: 'medicore_hospital_id'); } else { await storage.write(key: 'medicore_hospital_id', value: hospitalId); } if (branchId == null) { await storage.delete(key: 'medicore_branch_id'); } else { await storage.write(key: 'medicore_branch_id', value: branchId); } }
-  Future<void> logout() async { try { await request('/auth/logout', method: 'POST'); } finally { await storage.delete(key: tokenKey); } }
+  Future<void> logout() async { try { await request('/mobile/auth/logout', method: 'POST'); } finally { await storage.delete(key: tokenKey); await storage.delete(key: 'medicore_tenant_id'); await storage.delete(key: 'medicore_hospital_id'); await storage.delete(key: 'medicore_branch_id'); } }
 }

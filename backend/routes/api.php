@@ -48,6 +48,7 @@ use App\Http\Controllers\Api\PatientHealthController;
 use App\Http\Controllers\Api\PatientSupportController;
 use App\Http\Controllers\Api\PatientSettingsController;
 use App\Http\Controllers\Api\PatientSearchController;
+use App\Http\Controllers\Api\MobilePatientController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -106,6 +107,20 @@ Route::prefix('v1')->group(function () {
         Route::post('/patient/auth/'.$action, [PatientPortalController::class, 'auth'])->defaults('action',$action);
     }
     Route::get('/patient-portal/health', [PatientPortalController::class, 'health']);
+    Route::post('/mobile/auth/login', [MobilePatientController::class, 'login']);
+    Route::middleware('auth:sanctum')->group(function (): void {
+        Route::post('/mobile/auth/logout', [MobilePatientController::class, 'logout']);
+        Route::get('/mobile/auth/me', [MobilePatientController::class, 'me']);
+        Route::get('/patient/contexts', [MobilePatientController::class, 'contexts']);
+        Route::get('/patient/dashboard', [MobilePatientController::class, 'dashboard']);
+        Route::get('/patient/notification-capabilities', [MobilePatientController::class, 'notificationCapabilities']);
+        Route::get('/mobile/devices', [MobilePatientController::class, 'devices']);
+        Route::post('/mobile/devices', [MobilePatientController::class, 'registerDevice']);
+        Route::delete('/mobile/devices/{id}', [MobilePatientController::class, 'revokeDevice'])->whereUuid('id');
+        Route::get('/mobile/push-subscriptions', [MobilePatientController::class, 'notificationCapabilities']);
+        Route::post('/mobile/push-subscriptions', [MobilePatientController::class, 'pushUnavailable']);
+        Route::delete('/mobile/push-subscriptions/{id}', [MobilePatientController::class, 'pushUnavailable'])->whereUuid('id');
+    });
     Route::middleware(['web', 'auth:sanctum', 'revoked.session'])->prefix('patient-portal')->group(function (): void {
         Route::get('/me', [PatientPortalController::class, 'me']);
         Route::get('/context', [PatientPortalController::class, 'context']);
@@ -666,7 +681,7 @@ Route::prefix('v1')->group(function () {
         foreach (['hr/employees/{id}/history','hr/rosters/{id}/validate','hr/rosters/{id}/submit','hr/rosters/{id}/approve','hr/rosters/{id}/publish','hr/payroll/runs/{id}','hr/payroll/runs/{id}/calculate','hr/payroll/runs/{id}/validate','hr/payroll/runs/{id}/submit','hr/payroll/runs/{id}/approve','hr/payroll/runs/{id}/post','hr/payroll/runs/{id}/reverse','hr/payroll/runs/{id}/close','employee/me'] as $resource) {
             Route::get('/'.$resource, [HrController::class, 'index'])->defaults('resource',$resource);
         }
-        foreach (['profile','profile/preferences','identity','card','emergency-contacts','appointments','appointment-availability','telemedicine','health-records/summary','health-records/timeline','visits','diagnoses','laboratory-results','laboratory-trends','radiology-reports','allergies','immunizations','surgeries','discharge-summaries','rehabilitation-plans','documents','record-correction-requests','billing/summary','invoices','payments','receipts','deposits','refunds','payment-methods','insurance/policies','insurance/eligibility','insurance/pre-authorizations','insurance/claims','family','family/access-requests','delegates','consents','privacy/data-requests','conversations','notifications','notification-preferences','medication-reminders','dashboard'] as $resource) {
+        foreach (['profile','profile/preferences','identity','card','emergency-contacts','appointments','appointment-availability','telemedicine','health-records/summary','health-records/timeline','visits','diagnoses','laboratory-results','laboratory-trends','radiology-reports','allergies','immunizations','surgeries','discharge-summaries','rehabilitation-plans','documents','record-correction-requests','billing/summary','invoices','payments','receipts','deposits','refunds','payment-methods','insurance/policies','insurance/eligibility','insurance/pre-authorizations','insurance/claims','family','family/access-requests','delegates','consents','privacy/data-requests','conversations','notifications','notification-preferences','medication-reminders'] as $resource) {
             Route::get('/patient/'.$resource, [PatientPortalController::class, 'index'])->defaults('resource',$resource);
             Route::post('/patient/'.$resource, [PatientPortalController::class, 'store'])->defaults('resource',$resource);
             Route::get('/patient/'.$resource.'/{id}', [PatientPortalController::class, 'show'])->defaults('resource',$resource);

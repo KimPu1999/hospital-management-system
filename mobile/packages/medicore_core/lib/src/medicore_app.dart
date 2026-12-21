@@ -11,7 +11,7 @@ class MedicoreApp extends StatefulWidget {
 }
 
 class _MedicoreAppState extends State<MedicoreApp> {
-  late final AuthSession session = AuthSession(MedicoreApiClient(storage: const FlutterSecureStorage(), tokenKey: widget.config.tokenKey));
+  late final AuthSession session = AuthSession(MedicoreApiClient(storage: const FlutterSecureStorage(), tokenKey: widget.config.tokenKey, baseUrl: widget.config.apiBaseUrl));
   @override void initState() { super.initState(); session.restore(); }
   @override void dispose() { session.dispose(); super.dispose(); }
   @override Widget build(BuildContext context) => AnimatedBuilder(animation: session, builder: (_, __) => MaterialApp(title: widget.config.title, debugShowCheckedModeBanner: false, theme: ThemeData(useMaterial3: true, colorSchemeSeed: const Color(0xff0d9488), brightness: Brightness.light), darkTheme: ThemeData(useMaterial3: true, colorSchemeSeed: const Color(0xff0d9488), brightness: Brightness.dark), home: session.loading ? const _LoadingPage() : session.signedIn ? _HomePage(config: widget.config, session: session) : _LoginPage(config: widget.config, session: session)));

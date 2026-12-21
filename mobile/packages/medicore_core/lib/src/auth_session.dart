@@ -1,7 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'api_client.dart';
-import 'models.dart';
 
 class AuthSession extends ChangeNotifier {
   AuthSession(this.client);
@@ -18,8 +16,8 @@ class AuthSession extends ChangeNotifier {
 
   Future<bool> login(String email, String password) async {
     loading = true; error = null; notifyListeners();
-    try { final result = await client.login(email, password); final token = result['data']?['token']?.toString(); if (token == null || token.isEmpty) throw const ApiException('Authentication token was not returned.', 502, code: 'TOKEN_MISSING'); await client.storage.write(key: client.tokenKey, value: token); user = result['data']?['user'] as Map<String, dynamic>?; return true; } catch (exception) { error = exception.toString(); return false; } finally { loading = false; notifyListeners(); }
+    try { final result = await client.login(email, password); final token = result['data']?['token']?.toString(); if (token == null || token.isEmpty) throw const ApiException('Authentication token was not returned.', 502, code: 'TOKEN_MISSING'); await client.storage.write(key: client.tokenKey, value: token); user = result['data']?['user'] as Map<String, dynamic>?; final contexts = result['data']?['contexts']; if (contexts is List && contexts.isNotEmpty && contexts.first is Map) { final tenant = (contexts.first as Map)['tenant_id']?.toString(); if (tenant != null && tenant.isNotEmpty) await client.setContext(tenantId: tenant); } return true; } catch (exception) { error = exception.toString(); return false; } finally { loading = false; notifyListeners(); }
   }
 
-  Future<void> logout() async { await client.logout(); user = null; notifyListeners(); }
+  Future<void> logout() async { try { await client.logout(); } finally { user = null; notifyListeners(); } }
 }
