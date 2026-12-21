@@ -1,2 +1,2 @@
-import PortalCollectionPage from '../../components/PortalCollectionPage';
-export default function Prescriptions(){return <PortalCollectionPage title="Prescriptions" subtitle="Released medication instructions and status" endpoint="/patient/prescriptions" empty="No prescriptions are currently released."/>}
+import PatientClinicalCollectionPage from '../../components/PatientClinicalCollectionPage';
+export default function Prescriptions(){return <PatientClinicalCollectionPage title="Prescriptions" subtitle="Read-only prescriptions released for your verified patient context" endpoint="/patient/prescriptions" empty="No prescriptions are currently released." kind="medication"/>}

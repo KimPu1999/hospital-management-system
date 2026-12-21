@@ -37,6 +37,8 @@ use App\Http\Controllers\Api\PlatformAdminController;
 use App\Http\Controllers\Api\PatientQueueController;
 use App\Http\Controllers\Api\HospitalQueueController;
 use App\Http\Controllers\Api\PatientHealthRecordController;
+use App\Http\Controllers\Api\PatientMedicationController;
+use App\Http\Controllers\Api\PatientLaboratoryController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -149,6 +151,47 @@ Route::prefix('v1')->group(function () {
         Route::get('/patient/health-records/exports/{id}', [PatientHealthRecordController::class, 'export'])->whereUuid('id');
         Route::post('/patient/health-records/correction-requests', [PatientHealthRecordController::class, 'createCorrectionRequest']);
         Route::get('/patient/health-records/correction-requests', [PatientHealthRecordController::class, 'correctionRequests']);
+
+        // Phase 35: patient-facing medication and laboratory views. These
+        // routes are read/reported workflows only and require explicit
+        // patient identity plus clinical_record_releases.
+        Route::get('/patient/medications/overview', [PatientMedicationController::class, 'overview']);
+        Route::get('/patient/medications/current', [PatientMedicationController::class, 'current']);
+        Route::get('/patient/medications/{id}', [PatientMedicationController::class, 'details'])->whereUuid('id');
+        Route::get('/patient/medications/schedule', [PatientMedicationController::class, 'schedule']);
+        Route::get('/patient/medications/reminder-preferences', [PatientMedicationController::class, 'reminderPreferences']);
+        Route::put('/patient/medications/reminder-preferences', [PatientMedicationController::class, 'updateReminderPreferences']);
+        Route::get('/patient/medications/log', [PatientMedicationController::class, 'logs']);
+        Route::post('/patient/medications/log', [PatientMedicationController::class, 'createLog']);
+        Route::post('/patient/medications/log/{id}/corrections', [PatientMedicationController::class, 'correction'])->whereUuid('id');
+        Route::get('/patient/medications/adherence', [PatientMedicationController::class, 'adherence']);
+        Route::get('/patient/medications/refills', [PatientMedicationController::class, 'refills']);
+        Route::get('/patient/medications/refills/{id}', [PatientMedicationController::class, 'refillDetails'])->whereUuid('id');
+        Route::get('/patient/prescriptions', [PatientMedicationController::class, 'prescriptions']);
+        Route::get('/patient/prescriptions/history', [PatientMedicationController::class, 'prescriptionHistory']);
+        Route::get('/patient/prescriptions/{id}', [PatientMedicationController::class, 'details'])->whereUuid('id');
+        Route::get('/patient/prescriptions/{id}/refill-eligibility', [PatientMedicationController::class, 'refillEligibility'])->whereUuid('id');
+        Route::post('/patient/prescriptions/{id}/refill-requests', [PatientMedicationController::class, 'createRefillRequest'])->whereUuid('id');
+        Route::get('/patient/prescriptions/{id}/document', [PatientMedicationController::class, 'document'])->whereUuid('id');
+        Route::get('/patient/prescriptions/{id}/download', [PatientMedicationController::class, 'document'])->whereUuid('id');
+        Route::get('/patient/prescriptions/{id}/qr', [PatientMedicationController::class, 'qr'])->whereUuid('id');
+        Route::get('/patient/pharmacy/orders', [PatientMedicationController::class, 'pharmacyOrders']);
+        Route::get('/patient/pharmacy/orders/{id}', [PatientMedicationController::class, 'pharmacyOrderDetails'])->whereUuid('id');
+
+        Route::get('/patient/laboratory/overview', [PatientLaboratoryController::class, 'overview']);
+        Route::get('/patient/laboratory/orders', [PatientLaboratoryController::class, 'orders']);
+        Route::get('/patient/laboratory/orders/{id}', [PatientLaboratoryController::class, 'orderDetails'])->whereUuid('id');
+        Route::get('/patient/laboratory/orders/{id}/tracking', [PatientLaboratoryController::class, 'tracking'])->whereUuid('id');
+        Route::get('/patient/laboratory/results', [PatientLaboratoryController::class, 'results']);
+        Route::get('/patient/laboratory/results/{id}', [PatientLaboratoryController::class, 'resultDetails'])->whereUuid('id');
+        Route::get('/patient/laboratory/history', [PatientLaboratoryController::class, 'history']);
+        Route::get('/patient/laboratory/trends', [PatientLaboratoryController::class, 'trends']);
+        Route::get('/patient/laboratory/trends/{testId}', [PatientLaboratoryController::class, 'trendDetails'])->whereUuid('testId');
+        Route::get('/patient/laboratory/reports', [PatientLaboratoryController::class, 'reports']);
+        Route::get('/patient/laboratory/reports/{id}', [PatientLaboratoryController::class, 'reportDetails'])->whereUuid('id');
+        Route::get('/patient/laboratory/reports/{id}/preview', [PatientLaboratoryController::class, 'reportBinary'])->whereUuid('id');
+        Route::get('/patient/laboratory/reports/{id}/download', [PatientLaboratoryController::class, 'reportBinary'])->whereUuid('id');
+        Route::get('/patient/laboratory/reports/{id}/qr', [PatientLaboratoryController::class, 'reportQr'])->whereUuid('id');
 
         Route::post('/files', [StoredFileController::class, 'store']);
         Route::get('/files/{id}/download', [StoredFileController::class, 'download'])->whereUuid('id');
@@ -420,7 +463,7 @@ Route::prefix('v1')->group(function () {
         foreach (['hr/employees/{id}/history','hr/rosters/{id}/validate','hr/rosters/{id}/submit','hr/rosters/{id}/approve','hr/rosters/{id}/publish','hr/payroll/runs/{id}','hr/payroll/runs/{id}/calculate','hr/payroll/runs/{id}/validate','hr/payroll/runs/{id}/submit','hr/payroll/runs/{id}/approve','hr/payroll/runs/{id}/post','hr/payroll/runs/{id}/reverse','hr/payroll/runs/{id}/close','employee/me'] as $resource) {
             Route::get('/'.$resource, [HrController::class, 'index'])->defaults('resource',$resource);
         }
-        foreach (['profile','profile/preferences','identity','card','emergency-contacts','appointments','appointment-availability','telemedicine','health-records/summary','health-records/timeline','visits','diagnoses','laboratory-results','laboratory-trends','radiology-reports','prescriptions','medications','allergies','immunizations','admissions','surgeries','discharge-summaries','rehabilitation-plans','documents','record-correction-requests','billing/summary','invoices','payments','receipts','deposits','refunds','payment-methods','insurance/policies','insurance/eligibility','insurance/pre-authorizations','insurance/claims','family','family/access-requests','delegates','consents','privacy/data-requests','conversations','support/tickets','notifications','notification-preferences','medication-reminders','dashboard'] as $resource) {
+        foreach (['profile','profile/preferences','identity','card','emergency-contacts','appointments','appointment-availability','telemedicine','health-records/summary','health-records/timeline','visits','diagnoses','laboratory-results','laboratory-trends','radiology-reports','allergies','immunizations','admissions','surgeries','discharge-summaries','rehabilitation-plans','documents','record-correction-requests','billing/summary','invoices','payments','receipts','deposits','refunds','payment-methods','insurance/policies','insurance/eligibility','insurance/pre-authorizations','insurance/claims','family','family/access-requests','delegates','consents','privacy/data-requests','conversations','support/tickets','notifications','notification-preferences','medication-reminders','dashboard'] as $resource) {
             Route::get('/patient/'.$resource, [PatientPortalController::class, 'index'])->defaults('resource',$resource);
             Route::post('/patient/'.$resource, [PatientPortalController::class, 'store'])->defaults('resource',$resource);
             Route::get('/patient/'.$resource.'/{id}', [PatientPortalController::class, 'show'])->defaults('resource',$resource);
@@ -433,7 +476,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/patient/'.$resource.'/{id}/'.$action, [PatientPortalController::class, 'action'])->defaults('resource',$resource)->defaults('action',$action);
             }
         }
-        foreach (['patient/appointments/{id}/queue','patient/telemedicine/{id}/status','patient/telemedicine/{id}/summary','patient/health-records/laboratory-results/{id}','patient/health-records/radiology-reports/{id}','patient/prescriptions/{id}','patient/billing/invoices/{id}','patient/billing/payments/{id}','patient/insurance/claims/{id}','patient/conversations/{id}','patient/support/tickets/{id}'] as $resource) {
+        foreach (['patient/appointments/{id}/queue','patient/telemedicine/{id}/status','patient/telemedicine/{id}/summary','patient/health-records/laboratory-results/{id}','patient/health-records/radiology-reports/{id}','patient/billing/invoices/{id}','patient/billing/payments/{id}','patient/insurance/claims/{id}','patient/conversations/{id}','patient/support/tickets/{id}'] as $resource) {
             Route::get('/'.$resource, [PatientPortalController::class, 'show'])->defaults('resource',$resource);
         }
         foreach (['staff/context','staff/assignments','staff/assigned-patients','staff/patients/search','staff/mobile/devices','staff/mobile/configuration','staff/mobile/permissions','staff/mobile/clinical-privileges','staff/mobile/sync/status','staff/mobile/sync/conflicts','staff/notifications','staff/notification-preferences','doctor/dashboard','doctor/appointments','doctor/opd-queue','doctor/ward-rounds','doctor/tasks','doctor/critical-results','doctor/telemedicine','doctor/discharge-reviews','nurse/dashboard','nurse/stations','nurse/assigned-patients','nurse/tasks','nursing/assessments','nursing/care-plans','nursing/safety-checklists','employee/profile','employee/duty-roster','employee/attendance','employee/leave-balances','employee/credentials','employee/payslips','equipment/operational-status','maintenance/work-orders','staff/mobile/sync/operations'] as $resource) {

@@ -1,2 +1,2 @@
-import PortalCollectionPage from '../../components/PortalCollectionPage';
-export default function LaboratoryResults() { return <PortalCollectionPage title="Laboratory results" subtitle="Released results only" endpoint="/patient/laboratory-results" empty="No released laboratory results are available." />; }
+import PatientClinicalCollectionPage from '../../components/PatientClinicalCollectionPage';
+export default function LaboratoryResults() { return <PatientClinicalCollectionPage title="Laboratory results" subtitle="Typed laboratory values and published interpretation, released by the hospital" endpoint="/patient/laboratory/results" empty="No released laboratory results are available." kind="laboratory" />; }
