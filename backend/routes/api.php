@@ -39,6 +39,8 @@ use App\Http\Controllers\Api\HospitalQueueController;
 use App\Http\Controllers\Api\PatientHealthRecordController;
 use App\Http\Controllers\Api\PatientMedicationController;
 use App\Http\Controllers\Api\PatientLaboratoryController;
+use App\Http\Controllers\Api\PatientRadiologyController;
+use App\Http\Controllers\Api\PatientAdmissionController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -192,6 +194,52 @@ Route::prefix('v1')->group(function () {
         Route::get('/patient/laboratory/reports/{id}/preview', [PatientLaboratoryController::class, 'reportBinary'])->whereUuid('id');
         Route::get('/patient/laboratory/reports/{id}/download', [PatientLaboratoryController::class, 'reportBinary'])->whereUuid('id');
         Route::get('/patient/laboratory/reports/{id}/qr', [PatientLaboratoryController::class, 'reportQr'])->whereUuid('id');
+
+        // Phase 36: patient radiology/RIS/PACS boundary. Report release and
+        // image grants are evaluated separately; no generic PACS proxy is
+        // exposed to patient accounts.
+        Route::get('/patient/radiology/overview', [PatientRadiologyController::class, 'overview']);
+        Route::get('/patient/radiology/orders', [PatientRadiologyController::class, 'orders']);
+        Route::get('/patient/radiology/orders/{id}', [PatientRadiologyController::class, 'orderDetails'])->whereUuid('id');
+        Route::get('/patient/radiology/orders/{id}/instructions', [PatientRadiologyController::class, 'instructions'])->whereUuid('id');
+        Route::get('/patient/radiology/orders/{id}/tracking', [PatientRadiologyController::class, 'tracking'])->whereUuid('id');
+        Route::get('/patient/radiology/appointments', [PatientRadiologyController::class, 'appointments']);
+        Route::get('/patient/radiology/studies', [PatientRadiologyController::class, 'studies']);
+        Route::get('/patient/radiology/studies/{id}', [PatientRadiologyController::class, 'studyDetails'])->whereUuid('id');
+        Route::get('/patient/radiology/studies/{id}/series', [PatientRadiologyController::class, 'series'])->whereUuid('id');
+        Route::post('/patient/radiology/studies/{id}/viewer-sessions', [PatientRadiologyController::class, 'viewerSession'])->whereUuid('id');
+        Route::get('/patient/radiology/studies/{id}/metadata', [PatientRadiologyController::class, 'studyMetadata'])->whereUuid('id');
+        Route::get('/patient/radiology/studies/{id}/series/{seriesId}/instances', [PatientRadiologyController::class, 'instances'])->whereUuid('id')->whereUuid('seriesId');
+        Route::get('/patient/radiology/studies/{id}/series/{seriesId}/instances/{instanceId}/frames/{frame}', [PatientRadiologyController::class, 'frame'])->whereUuid('id')->whereUuid('seriesId')->whereUuid('instanceId');
+        Route::get('/patient/radiology/reports', [PatientRadiologyController::class, 'reports']);
+        Route::get('/patient/radiology/reports/{id}', [PatientRadiologyController::class, 'reportDetails'])->whereUuid('id');
+        Route::get('/patient/radiology/reports/{id}/preview', [PatientRadiologyController::class, 'reportBinary'])->whereUuid('id');
+        Route::get('/patient/radiology/reports/{id}/download', [PatientRadiologyController::class, 'reportBinary'])->whereUuid('id');
+        Route::get('/patient/radiology/reports/{id}/qr', [PatientRadiologyController::class, 'reportQr'])->whereUuid('id');
+
+        // Phase 37: patient-facing admission/IPD boundary. Canonical Phase 12
+        // admission, bed, care, discharge and billing records remain read-only.
+        Route::get('/patient/admissions/overview', [PatientAdmissionController::class, 'overview']);
+        Route::get('/patient/admissions/current', [PatientAdmissionController::class, 'current']);
+        Route::get('/patient/admissions/history', [PatientAdmissionController::class, 'history']);
+        Route::get('/patient/admissions/{id}', [PatientAdmissionController::class, 'details'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/location', [PatientAdmissionController::class, 'location'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/care-team', [PatientAdmissionController::class, 'careTeam'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/care-summary', [PatientAdmissionController::class, 'careSummary'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/care-plan', [PatientAdmissionController::class, 'carePlan'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/medications', [PatientAdmissionController::class, 'medications'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/transfers', [PatientAdmissionController::class, 'transfers'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/discharge', [PatientAdmissionController::class, 'discharge'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/discharge-summary', [PatientAdmissionController::class, 'dischargeSummary'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/discharge-medications', [PatientAdmissionController::class, 'dischargeMedications'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/discharge-document', [PatientAdmissionController::class, 'dischargeDocument'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/discharge-document/download', [PatientAdmissionController::class, 'dischargeDocument'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/follow-up', [PatientAdmissionController::class, 'followUp'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/billing', [PatientAdmissionController::class, 'billing'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/service-requests', [PatientAdmissionController::class, 'serviceRequests'])->whereUuid('id');
+        Route::post('/patient/admissions/{id}/service-requests', [PatientAdmissionController::class, 'createServiceRequest'])->whereUuid('id');
+        Route::get('/patient/admissions/{id}/meal-requests', [PatientAdmissionController::class, 'mealRequests'])->whereUuid('id');
+        Route::post('/patient/admissions/{id}/meal-requests', [PatientAdmissionController::class, 'createMealRequest'])->whereUuid('id');
 
         Route::post('/files', [StoredFileController::class, 'store']);
         Route::get('/files/{id}/download', [StoredFileController::class, 'download'])->whereUuid('id');
@@ -463,7 +511,7 @@ Route::prefix('v1')->group(function () {
         foreach (['hr/employees/{id}/history','hr/rosters/{id}/validate','hr/rosters/{id}/submit','hr/rosters/{id}/approve','hr/rosters/{id}/publish','hr/payroll/runs/{id}','hr/payroll/runs/{id}/calculate','hr/payroll/runs/{id}/validate','hr/payroll/runs/{id}/submit','hr/payroll/runs/{id}/approve','hr/payroll/runs/{id}/post','hr/payroll/runs/{id}/reverse','hr/payroll/runs/{id}/close','employee/me'] as $resource) {
             Route::get('/'.$resource, [HrController::class, 'index'])->defaults('resource',$resource);
         }
-        foreach (['profile','profile/preferences','identity','card','emergency-contacts','appointments','appointment-availability','telemedicine','health-records/summary','health-records/timeline','visits','diagnoses','laboratory-results','laboratory-trends','radiology-reports','allergies','immunizations','admissions','surgeries','discharge-summaries','rehabilitation-plans','documents','record-correction-requests','billing/summary','invoices','payments','receipts','deposits','refunds','payment-methods','insurance/policies','insurance/eligibility','insurance/pre-authorizations','insurance/claims','family','family/access-requests','delegates','consents','privacy/data-requests','conversations','support/tickets','notifications','notification-preferences','medication-reminders','dashboard'] as $resource) {
+        foreach (['profile','profile/preferences','identity','card','emergency-contacts','appointments','appointment-availability','telemedicine','health-records/summary','health-records/timeline','visits','diagnoses','laboratory-results','laboratory-trends','radiology-reports','allergies','immunizations','surgeries','discharge-summaries','rehabilitation-plans','documents','record-correction-requests','billing/summary','invoices','payments','receipts','deposits','refunds','payment-methods','insurance/policies','insurance/eligibility','insurance/pre-authorizations','insurance/claims','family','family/access-requests','delegates','consents','privacy/data-requests','conversations','support/tickets','notifications','notification-preferences','medication-reminders','dashboard'] as $resource) {
             Route::get('/patient/'.$resource, [PatientPortalController::class, 'index'])->defaults('resource',$resource);
             Route::post('/patient/'.$resource, [PatientPortalController::class, 'store'])->defaults('resource',$resource);
             Route::get('/patient/'.$resource.'/{id}', [PatientPortalController::class, 'show'])->defaults('resource',$resource);

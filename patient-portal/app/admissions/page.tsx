@@ -1,2 +1,2 @@
-import PortalFoundationPage from '../../components/PortalFoundationPage';
-export default function Admissions() { return <PortalFoundationPage title="Hospital admissions" description="Admission information is shown only when released by the hospital service." />; }
+import PatientAdmissionCollectionPage from '../../components/PatientAdmissionCollectionPage';
+export default function Admissions() { return <PatientAdmissionCollectionPage title="Hospital admissions" subtitle="Verified admission information from the canonical inpatient service." endpoint="/patient/admissions/history" empty="No authorized admissions are available." />; }

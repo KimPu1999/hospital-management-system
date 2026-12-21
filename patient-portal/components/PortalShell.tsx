@@ -8,8 +8,8 @@ import { api, ApiError } from '../lib/api';
 type PortalMe = { data?: { user?: { name?: string; email?: string }; link_status?: string } };
 const groups = [
   { label: 'Overview', items: [['Dashboard', '/dashboard'], ['My profile', '/profile'], ['Family & dependents', '/family']] },
-  { label: 'Healthcare services', items: [['Find a hospital', '/hospitals'], ['Find a doctor', '/doctors'], ['Appointments', '/appointments'], ['Queue status', '/queue-status'], ['Telemedicine', '/telemedicine'], ['Admissions', '/admissions']] },
-  { label: 'Medical records', items: [['Medical history', '/medical-history'], ['Medications', '/medications'], ['Prescriptions', '/prescriptions'], ['Laboratory', '/laboratory'], ['Laboratory results', '/laboratory-results'], ['Radiology reports', '/radiology-reports'], ['Medical documents', '/documents']] },
+  { label: 'Healthcare services', items: [['Find a hospital', '/hospitals'], ['Find a doctor', '/doctors'], ['Appointments', '/appointments'], ['Queue status', '/queue-status'], ['Telemedicine', '/telemedicine'], ['Admissions', '/admissions'], ['Current admission', '/admissions/current']] },
+  { label: 'Medical records', items: [['Medical history', '/medical-history'], ['Medications', '/medications'], ['Prescriptions', '/prescriptions'], ['Laboratory', '/laboratory'], ['Laboratory results', '/laboratory-results'], ['Radiology', '/radiology'], ['Radiology reports', '/radiology-reports'], ['Medical documents', '/documents']] },
   { label: 'Account & support', items: [['Messages', '/messages'], ['Notifications', '/notifications'], ['Privacy', '/privacy'], ['Help & support', '/support'], ['Settings', '/settings']] },
 ] as const;
 
