@@ -44,6 +44,8 @@ use App\Http\Controllers\Api\PatientAdmissionController;
 use App\Http\Controllers\Api\PatientBillingController;
 use App\Http\Controllers\Api\PatientCommunicationsController;
 use App\Http\Controllers\Api\PatientTelemedicineController;
+use App\Http\Controllers\Api\PatientHealthController;
+use App\Http\Controllers\Api\PatientSupportController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -302,6 +304,55 @@ Route::prefix('v1')->group(function () {
         Route::post('/patient/telemedicine/sessions/{id}/leave', [PatientTelemedicineController::class, 'leaveSession'])->whereUuid('id');
         Route::get('/patient/telemedicine/consultations/{id}/summary', [PatientTelemedicineController::class, 'summary'])->whereUuid('id');
         Route::get('/patient/telemedicine/consultations/{id}/documents', [PatientTelemedicineController::class, 'documents'])->whereUuid('id');
+
+        // Phase 41: patient-owned health measurements, journal and sharing.
+        Route::get('/patient/health/summary', [PatientHealthController::class, 'summary']);
+        Route::get('/patient/health/measurements', [PatientHealthController::class, 'measurements']);
+        Route::post('/patient/health/measurements', [PatientHealthController::class, 'storeMeasurement']);
+        Route::get('/patient/health/measurements/{id}', [PatientHealthController::class, 'measurement'])->whereUuid('id');
+        Route::patch('/patient/health/measurements/{id}', [PatientHealthController::class, 'correctMeasurement'])->whereUuid('id');
+        Route::get('/patient/health/trends', [PatientHealthController::class, 'trends']);
+        Route::get('/patient/health/journal', [PatientHealthController::class, 'journal']);
+        Route::post('/patient/health/journal', [PatientHealthController::class, 'storeJournal']);
+        Route::get('/patient/health/journal/{id}', [PatientHealthController::class, 'journalDetails'])->whereUuid('id');
+        Route::patch('/patient/health/journal/{id}', [PatientHealthController::class, 'journalUpdate'])->whereUuid('id');
+        Route::get('/patient/health/symptoms', [PatientHealthController::class, 'symptoms']);
+        Route::post('/patient/health/symptoms', [PatientHealthController::class, 'storeSymptom']);
+        Route::get('/patient/health/conditions', [PatientHealthController::class, 'conditions']);
+        Route::get('/patient/health/goals', [PatientHealthController::class, 'goals']);
+        Route::get('/patient/health/adherence', [PatientHealthController::class, 'adherence']);
+        Route::get('/patient/health/preventive-care', [PatientHealthController::class, 'preventiveCare']);
+        Route::get('/patient/health/sharing', [PatientHealthController::class, 'sharing']);
+        Route::post('/patient/health/sharing', [PatientHealthController::class, 'createSharing']);
+        Route::post('/patient/health/sharing/{id}/revoke', [PatientHealthController::class, 'revokeSharing'])->whereUuid('id');
+        Route::get('/patient/health/devices', [PatientHealthController::class, 'devices']);
+        Route::post('/patient/health/devices/connect', [PatientHealthController::class, 'connectDevice']);
+        Route::post('/patient/health/devices/{id}/sync', [PatientHealthController::class, 'deviceAction'])->defaults('action','sync')->whereUuid('id');
+        Route::post('/patient/health/devices/{id}/disconnect', [PatientHealthController::class, 'deviceAction'])->defaults('action','disconnect')->whereUuid('id');
+        Route::post('/patient/health/review-requests', [PatientHealthController::class, 'reviewRequest']);
+
+        // Phase 42: patient support, help content, feedback and complaints.
+        Route::get('/patient/support/summary', [PatientSupportController::class, 'summary']);
+        Route::get('/patient/support/categories', [PatientSupportController::class, 'categories']);
+        Route::get('/patient/support/tickets', [PatientSupportController::class, 'tickets']);
+        Route::post('/patient/support/tickets', [PatientSupportController::class, 'createTicket']);
+        Route::get('/patient/support/tickets/{id}', [PatientSupportController::class, 'showTicket'])->whereUuid('id');
+        Route::get('/patient/support/tickets/{id}/messages', [PatientSupportController::class, 'showTicket'])->whereUuid('id');
+        Route::post('/patient/support/tickets/{id}/messages', [PatientSupportController::class, 'message'])->whereUuid('id');
+        Route::post('/patient/support/tickets/{id}/attachments', [PatientSupportController::class, 'unsupportedMutation'])->whereUuid('id');
+        Route::get('/patient/support/attachments/{id}', [PatientSupportController::class, 'unsupportedMutation'])->whereUuid('id');
+        Route::post('/patient/support/tickets/{id}/close', [PatientSupportController::class, 'transition'])->defaults('action','close')->whereUuid('id');
+        Route::post('/patient/support/tickets/{id}/reopen', [PatientSupportController::class, 'transition'])->defaults('action','reopen')->whereUuid('id');
+        Route::get('/patient/support/help-articles', [PatientSupportController::class, 'helpArticles']);
+        Route::get('/patient/support/help-articles/{slug}', [PatientSupportController::class, 'helpArticle']);
+        Route::get('/patient/support/faqs', [PatientSupportController::class, 'faqs']);
+        Route::get('/patient/support/feedback', [PatientSupportController::class, 'feedback']);
+        Route::post('/patient/support/feedback', [PatientSupportController::class, 'createFeedback']);
+        Route::get('/patient/support/complaints', [PatientSupportController::class, 'complaints']);
+        Route::post('/patient/support/complaints', [PatientSupportController::class, 'createComplaint']);
+        Route::get('/patient/support/complaints/{id}', [PatientSupportController::class, 'complaint'])->whereUuid('id');
+        Route::post('/patient/support/complaints/{id}/messages', [PatientSupportController::class, 'unsupportedMutation'])->whereUuid('id');
+        Route::get('/patient/support/surveys', [PatientSupportController::class, 'surveys']);
 
         Route::post('/files', [StoredFileController::class, 'store']);
         Route::get('/files/{id}/download', [StoredFileController::class, 'download'])->whereUuid('id');
@@ -573,20 +624,20 @@ Route::prefix('v1')->group(function () {
         foreach (['hr/employees/{id}/history','hr/rosters/{id}/validate','hr/rosters/{id}/submit','hr/rosters/{id}/approve','hr/rosters/{id}/publish','hr/payroll/runs/{id}','hr/payroll/runs/{id}/calculate','hr/payroll/runs/{id}/validate','hr/payroll/runs/{id}/submit','hr/payroll/runs/{id}/approve','hr/payroll/runs/{id}/post','hr/payroll/runs/{id}/reverse','hr/payroll/runs/{id}/close','employee/me'] as $resource) {
             Route::get('/'.$resource, [HrController::class, 'index'])->defaults('resource',$resource);
         }
-        foreach (['profile','profile/preferences','identity','card','emergency-contacts','appointments','appointment-availability','telemedicine','health-records/summary','health-records/timeline','visits','diagnoses','laboratory-results','laboratory-trends','radiology-reports','allergies','immunizations','surgeries','discharge-summaries','rehabilitation-plans','documents','record-correction-requests','billing/summary','invoices','payments','receipts','deposits','refunds','payment-methods','insurance/policies','insurance/eligibility','insurance/pre-authorizations','insurance/claims','family','family/access-requests','delegates','consents','privacy/data-requests','conversations','support/tickets','notifications','notification-preferences','medication-reminders','dashboard'] as $resource) {
+        foreach (['profile','profile/preferences','identity','card','emergency-contacts','appointments','appointment-availability','telemedicine','health-records/summary','health-records/timeline','visits','diagnoses','laboratory-results','laboratory-trends','radiology-reports','allergies','immunizations','surgeries','discharge-summaries','rehabilitation-plans','documents','record-correction-requests','billing/summary','invoices','payments','receipts','deposits','refunds','payment-methods','insurance/policies','insurance/eligibility','insurance/pre-authorizations','insurance/claims','family','family/access-requests','delegates','consents','privacy/data-requests','conversations','notifications','notification-preferences','medication-reminders','dashboard'] as $resource) {
             Route::get('/patient/'.$resource, [PatientPortalController::class, 'index'])->defaults('resource',$resource);
             Route::post('/patient/'.$resource, [PatientPortalController::class, 'store'])->defaults('resource',$resource);
             Route::get('/patient/'.$resource.'/{id}', [PatientPortalController::class, 'show'])->defaults('resource',$resource);
         }
-        foreach (['profile/correction-requests','identity/verification-requests','card/reissue','emergency-contacts','documents/upload','documents/{id}/download-grant','record-correction-requests','payment-intents','payment-proofs','refund-requests','insurance/policy-requests','insurance/eligibility-requests','family/access-requests','delegates/invite','context/switch','privacy/data-requests','privacy/account-closure','conversations/{id}/messages','conversations/{id}/attachments','support/tickets','support/tickets/{id}/messages','feedback','reviews','devices/push-token','medication-reminders'] as $resource) {
+        foreach (['profile/correction-requests','identity/verification-requests','card/reissue','emergency-contacts','documents/upload','documents/{id}/download-grant','record-correction-requests','payment-intents','payment-proofs','refund-requests','insurance/policy-requests','insurance/eligibility-requests','family/access-requests','delegates/invite','context/switch','privacy/data-requests','privacy/account-closure','conversations/{id}/messages','conversations/{id}/attachments','feedback','reviews','devices/push-token','medication-reminders'] as $resource) {
             Route::post('/patient/'.$resource, [PatientPortalController::class, 'store'])->defaults('resource',$resource);
         }
-        foreach (['appointments','telemedicine','health-records','documents','billing/invoices','billing/payments','insurance/claims','support/tickets','family/access-requests','delegates','notifications','medication-reminders','patient'] as $resource) {
+        foreach (['appointments','telemedicine','health-records','documents','billing/invoices','billing/payments','insurance/claims','family/access-requests','delegates','notifications','medication-reminders','patient'] as $resource) {
             foreach (['reschedule','cancel','check-in','consent','join','leave','access-grant','progress','read','read-all','acknowledge','accept','withdraw','revoke','close'] as $action) {
                 Route::post('/patient/'.$resource.'/{id}/'.$action, [PatientPortalController::class, 'action'])->defaults('resource',$resource)->defaults('action',$action);
             }
         }
-        foreach (['patient/appointments/{id}/queue','patient/telemedicine/{id}/status','patient/telemedicine/{id}/summary','patient/health-records/laboratory-results/{id}','patient/health-records/radiology-reports/{id}','patient/billing/invoices/{id}','patient/billing/payments/{id}','patient/insurance/claims/{id}','patient/conversations/{id}','patient/support/tickets/{id}'] as $resource) {
+        foreach (['patient/appointments/{id}/queue','patient/telemedicine/{id}/status','patient/telemedicine/{id}/summary','patient/health-records/laboratory-results/{id}','patient/health-records/radiology-reports/{id}','patient/billing/invoices/{id}','patient/billing/payments/{id}','patient/insurance/claims/{id}','patient/conversations/{id}'] as $resource) {
             Route::get('/'.$resource, [PatientPortalController::class, 'show'])->defaults('resource',$resource);
         }
         foreach (['staff/context','staff/assignments','staff/assigned-patients','staff/patients/search','staff/mobile/devices','staff/mobile/configuration','staff/mobile/permissions','staff/mobile/clinical-privileges','staff/mobile/sync/status','staff/mobile/sync/conflicts','staff/notifications','staff/notification-preferences','doctor/dashboard','doctor/appointments','doctor/opd-queue','doctor/ward-rounds','doctor/tasks','doctor/critical-results','doctor/telemedicine','doctor/discharge-reviews','nurse/dashboard','nurse/stations','nurse/assigned-patients','nurse/tasks','nursing/assessments','nursing/care-plans','nursing/safety-checklists','employee/profile','employee/duty-roster','employee/attendance','employee/leave-balances','employee/credentials','employee/payslips','equipment/operational-status','maintenance/work-orders','staff/mobile/sync/operations'] as $resource) {

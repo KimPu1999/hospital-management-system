@@ -1,2 +1,3 @@
-import PortalFoundationPage from '../../components/PortalFoundationPage';
-export default function Support() { return <PortalFoundationPage title="Help and support" description="Patient support foundation." />; }
+import PatientSupportPage from '../../components/PatientSupportPage';
+export const dynamic='force-dynamic';
+export default function Support(){return <PatientSupportPage/>}
