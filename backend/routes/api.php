@@ -47,6 +47,7 @@ use App\Http\Controllers\Api\PatientTelemedicineController;
 use App\Http\Controllers\Api\PatientHealthController;
 use App\Http\Controllers\Api\PatientSupportController;
 use App\Http\Controllers\Api\PatientSettingsController;
+use App\Http\Controllers\Api\PatientSearchController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -114,6 +115,15 @@ Route::prefix('v1')->group(function () {
     // Phase 43: account-scoped patient settings. The controller resolves the
     // portal account's tenant and never trusts a client-supplied patient id.
     Route::middleware(['web', 'auth:sanctum', 'revoked.session'])->prefix('patient')->group(function (): void {
+        Route::post('/search', [PatientSearchController::class, 'search']);
+        Route::post('/search/suggestions', [PatientSearchController::class, 'suggestions']);
+        Route::get('/search/categories', [PatientSearchController::class, 'categories']);
+        Route::get('/search/history', [PatientSearchController::class, 'history']);
+        Route::delete('/search/history', [PatientSearchController::class, 'deleteHistory']);
+        Route::delete('/search/history/{id}', [PatientSearchController::class, 'deleteHistory'])->whereUuid('id');
+        Route::get('/navigation', [PatientSearchController::class, 'navigation']);
+        Route::get('/search/preferences', [PatientSearchController::class, 'preferences']);
+        Route::patch('/search/preferences', [PatientSearchController::class, 'updatePreferences']);
         Route::get('/settings', [PatientSettingsController::class, 'summary']);
         Route::get('/settings/preferences', [PatientSettingsController::class, 'preferences']);
         Route::patch('/settings/preferences', [PatientSettingsController::class, 'updatePreferences']);
