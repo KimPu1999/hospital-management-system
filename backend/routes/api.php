@@ -91,6 +91,13 @@ Route::prefix('v1')->group(function () {
     foreach (['register','login','logout','verify','resend-verification','forgot-password','reset-password','mfa/setup','mfa/confirm','mfa/challenge','mfa/recovery','reauthenticate'] as $action) {
         Route::post('/patient/auth/'.$action, [PatientPortalController::class, 'auth'])->defaults('action',$action);
     }
+    Route::get('/patient-portal/health', [PatientPortalController::class, 'health']);
+    Route::middleware(['web', 'auth:sanctum'])->prefix('patient-portal')->group(function (): void {
+        Route::get('/me', [PatientPortalController::class, 'me']);
+        Route::get('/context', [PatientPortalController::class, 'context']);
+        Route::get('/preferences', [PatientPortalController::class, 'preferences']);
+        Route::patch('/preferences', [PatientPortalController::class, 'updatePreferences']);
+    });
     foreach (['hospitals','hospitals/{slug}','branches','departments','specialties','services','doctors','doctors/{slug}','appointment-availability','health-education','help-center'] as $resource) {
         Route::get('/public/'.$resource, [PatientPortalController::class, 'publicIndex'])->defaults('resource',$resource);
     }

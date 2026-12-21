@@ -13,6 +13,53 @@ use App\Models\Appointment;
 /** Phase 23 boundary. Patient data is not fabricated and staff APIs are not exposed to portal callers. */
 class PatientPortalController
 {
+    public function health(Request $request): JsonResponse
+    {
+        return response()->json(['success' => true, 'data' => ['service' => 'patient-portal', 'status' => 'available'], 'meta' => ['request_id' => $request->header('X-Request-ID')]]);
+    }
+
+    public function me(Request $request): JsonResponse
+    {
+        if (! $request->user()) return $this->error('Unauthenticated.', 'UNAUTHENTICATED', 401, $request);
+        $account = $this->accountQuery($request)->first(['id', 'tenant_id', 'status', 'preferred_locale', 'theme']);
+        return response()->json(['success' => true, 'data' => ['user' => ['id' => $request->user()->id, 'name' => $request->user()->name, 'email' => $request->user()->email], 'account' => $account, 'link_status' => $account ? 'linked' : 'unlinked'], 'meta' => ['request_id' => $request->header('X-Request-ID')]]);
+    }
+
+    public function context(Request $request): JsonResponse
+    {
+        if (! $request->user()) return $this->error('Unauthenticated.', 'UNAUTHENTICATED', 401, $request);
+        $links = DB::table('patient_account_links as l')
+            ->join('patient_portal_accounts as a', 'a.id', '=', 'l.portal_account_id')
+            ->join('patients as p', 'p.id', '=', 'l.patient_id')
+            ->leftJoin('patient_names as n', function ($join): void { $join->on('n.patient_id', '=', 'p.id')->where('n.is_current', true); })
+            ->where('a.user_id', $request->user()->getAuthIdentifier())
+            ->where('l.verification_status', 'verified')->where('l.is_active', true)
+            ->whereNull('l.revoked_at')->get(['l.id as link_id', 'l.tenant_id', 'p.id as patient_id', 'p.canonical_mrn', 'p.status', 'n.preferred_name', 'n.english_full_name', 'n.myanmar_full_name']);
+        return response()->json(['success' => true, 'data' => ['contexts' => $links->map(fn ($link) => ['id' => $link->link_id, 'tenant_id' => $link->tenant_id, 'patient_id' => $link->patient_id, 'mrn' => $link->canonical_mrn, 'status' => $link->status, 'display_name' => $link->preferred_name ?: $link->english_full_name ?: $link->myanmar_full_name])->values()], 'meta' => ['request_id' => $request->header('X-Request-ID')]]);
+    }
+
+    public function preferences(Request $request): JsonResponse
+    {
+        if (! $request->user()) return $this->error('Unauthenticated.', 'UNAUTHENTICATED', 401, $request);
+        $account = $this->accountQuery($request)->first();
+        if (! $account) return $this->error('A verified patient portal account is required.', 'PATIENT_PORTAL_FORBIDDEN', 403, $request);
+        $preferences = DB::table('patient_portal_preferences')->where('portal_account_id', $account->id)->first();
+        return response()->json(['success' => true, 'data' => $preferences ?: ['locale' => $account->preferred_locale, 'timezone' => 'Asia/Yangon', 'theme' => $account->theme, 'notification_settings' => (object) []], 'meta' => ['request_id' => $request->header('X-Request-ID')] ]);
+    }
+
+    public function updatePreferences(Request $request): JsonResponse
+    {
+        if (! $request->user()) return $this->error('Unauthenticated.', 'UNAUTHENTICATED', 401, $request);
+        $account = $this->accountQuery($request)->first();
+        if (! $account) return $this->error('A verified patient portal account is required.', 'PATIENT_PORTAL_FORBIDDEN', 403, $request);
+        $data = $request->validate(['locale' => ['sometimes', 'in:en,my'], 'timezone' => ['sometimes', 'string', 'max:64'], 'theme' => ['sometimes', 'in:system,light,dark'], 'notification_settings' => ['sometimes', 'array']]);
+        DB::transaction(function () use ($account, $data): void {
+            DB::table('patient_portal_preferences')->updateOrInsert(['portal_account_id' => $account->id], $data + ['tenant_id' => $account->tenant_id, 'updated_at' => now()]);
+            DB::table('patient_portal_accounts')->where('id', $account->id)->update(array_filter(['preferred_locale' => $data['locale'] ?? null, 'theme' => $data['theme'] ?? null, 'updated_at' => now()], fn ($value) => $value !== null));
+        });
+        return $this->preferences($request);
+    }
+
     public function index(Request $request, string $resource): JsonResponse
     {
         if ($denied = $this->denyNonPatient($request)) return $denied;
@@ -126,6 +173,11 @@ class PatientPortalController
         $query = DB::table('patient_portal_links')->where('user_id', $request->user()->getAuthIdentifier())->where('status', 'verified')->whereNull('revoked_at');
         if ($tenant = $request->header('X-Tenant-ID')) $query->where('tenant_id', $tenant);
         return $query->exists() ? null : response()->json(['success' => false, 'message' => 'A verified patient portal identity is required.', 'code' => 'PATIENT_PORTAL_FORBIDDEN'], 403);
+    }
+
+    private function accountQuery(Request $request)
+    {
+        return DB::table('patient_portal_accounts')->where('user_id', $request->user()->getAuthIdentifier())->where('status', 'active');
     }
 
     private function patientContext(Request $request): array { $query=DB::table('patient_portal_links')->where('user_id',$request->user()->getAuthIdentifier())->where('status','verified')->whereNull('revoked_at'); $tenant=$request->attributes->get('tenant_id') ?: $request->header('X-Tenant-ID'); if($tenant)$query->where('tenant_id',$tenant);$links=$query->get(['tenant_id','patient_id']);return [(string)($links->first()->tenant_id??''),$links->pluck('patient_id')->map(fn($id)=>(string)$id)->all()]; }
