@@ -34,6 +34,9 @@ use App\Http\Controllers\Api\ProductionController;
 use App\Http\Controllers\Api\StoredFileController;
 use App\Http\Controllers\Api\TenantContextController;
 use App\Http\Controllers\Api\PlatformAdminController;
+use App\Http\Controllers\Api\PatientQueueController;
+use App\Http\Controllers\Api\HospitalQueueController;
+use App\Http\Controllers\Api\PatientHealthRecordController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -105,6 +108,48 @@ Route::prefix('v1')->group(function () {
         Route::get('/public/'.$resource, [CommunicationsController::class, 'publicIndex'])->defaults('resource',$resource);
     }
     Route::middleware(['auth:sanctum', 'tenant.context'])->group(function () {
+        // Phase 34 patient queue and released health-record boundaries. These
+        // explicit routes must precede the generic patient foundation routes.
+        Route::get('/patient/appointments/{id}/check-in/eligibility', [PatientQueueController::class, 'eligibility'])->whereUuid('id');
+        Route::post('/patient/appointments/{id}/check-ins', [PatientQueueController::class, 'requestCheckIn'])->whereUuid('id');
+        Route::get('/patient/appointments/{id}/check-in', [PatientQueueController::class, 'checkIn'])->whereUuid('id');
+        Route::get('/patient/appointments/{id}/qr', [PatientQueueController::class, 'qr'])->whereUuid('id');
+        Route::post('/patient/appointments/{id}/qr/refresh', [PatientQueueController::class, 'refreshQr'])->whereUuid('id');
+        Route::get('/patient/queue/active', [PatientQueueController::class, 'active']);
+        Route::get('/patient/queue-history', [PatientQueueController::class, 'history']);
+        Route::get('/patient/queue/{id}', [PatientQueueController::class, 'details'])->whereUuid('id');
+        Route::get('/patient/queue/{id}/status', [PatientQueueController::class, 'status'])->whereUuid('id');
+        Route::get('/patient/queue/{id}/history', [PatientQueueController::class, 'history'])->whereUuid('id');
+
+        Route::post('/hospital/appointment-qr/verify', [HospitalQueueController::class, 'verifyQr']);
+        Route::post('/hospital/check-ins/{id}/approve', [HospitalQueueController::class, 'approveCheckIn'])->whereUuid('id');
+        Route::post('/hospital/check-ins/{id}/reject', [HospitalQueueController::class, 'rejectCheckIn'])->whereUuid('id');
+        Route::post('/hospital/opd/queue/walk-ins', [HospitalQueueController::class, 'walkIn']);
+        foreach (['call', 'recall', 'miss', 'requeue'] as $queueAction) {
+            Route::post('/hospital/opd/queue/{id}/'.$queueAction, [HospitalQueueController::class, 'transition'])->defaults('action', $queueAction)->whereUuid('id');
+        }
+        Route::post('/hospital/opd/queue/{id}/transfer', [HospitalQueueController::class, 'transfer'])->whereUuid('id');
+
+        Route::get('/patient/health-records/overview', [PatientHealthRecordController::class, 'overview']);
+        Route::get('/patient/health-records/timeline', [PatientHealthRecordController::class, 'timeline']);
+        Route::get('/patient/health-records/opd', [PatientHealthRecordController::class, 'opd']);
+        Route::get('/patient/health-records/opd/{id}', [PatientHealthRecordController::class, 'opdDetails'])->whereUuid('id');
+        Route::get('/patient/health-records/ipd', [PatientHealthRecordController::class, 'ipd']);
+        Route::get('/patient/health-records/ipd/{id}', [PatientHealthRecordController::class, 'ipdDetails'])->whereUuid('id');
+        Route::get('/patient/health-records/discharge/{id}', [PatientHealthRecordController::class, 'discharge'])->whereUuid('id');
+        Route::get('/patient/health-records/consultations/{id}', [PatientHealthRecordController::class, 'consultations'])->whereUuid('id');
+        foreach (['diagnoses', 'problems', 'allergies', 'chronic-conditions', 'treatments', 'immunizations', 'procedures'] as $recordResource) {
+            Route::get('/patient/health-records/'.$recordResource, [PatientHealthRecordController::class, 'collection'])->defaults('resource', $recordResource);
+        }
+        Route::get('/patient/health-records/documents', [PatientHealthRecordController::class, 'documents']);
+        Route::get('/patient/health-records/documents/{id}', [PatientHealthRecordController::class, 'document'])->whereUuid('id');
+        Route::get('/patient/health-records/documents/{id}/preview', [PatientHealthRecordController::class, 'documentBinary'])->whereUuid('id');
+        Route::get('/patient/health-records/documents/{id}/download', [PatientHealthRecordController::class, 'documentBinary'])->whereUuid('id');
+        Route::post('/patient/health-records/exports', [PatientHealthRecordController::class, 'createExport']);
+        Route::get('/patient/health-records/exports/{id}', [PatientHealthRecordController::class, 'export'])->whereUuid('id');
+        Route::post('/patient/health-records/correction-requests', [PatientHealthRecordController::class, 'createCorrectionRequest']);
+        Route::get('/patient/health-records/correction-requests', [PatientHealthRecordController::class, 'correctionRequests']);
+
         Route::post('/files', [StoredFileController::class, 'store']);
         Route::get('/files/{id}/download', [StoredFileController::class, 'download'])->whereUuid('id');
         Route::get('/files/{id}/preview', [StoredFileController::class, 'preview'])->whereUuid('id');
