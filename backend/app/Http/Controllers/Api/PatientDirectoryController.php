@@ -267,8 +267,7 @@ final class PatientDirectoryController
         $account = DB::table('patient_portal_accounts')->where('user_id', $user->getAuthIdentifier())->where('status', 'active')->first(['id', 'tenant_id']);
         if (! $account) return null;
         $canonical = DB::table('patient_account_links')->where('portal_account_id', $account->id)->where('verification_status', 'verified')->where('is_active', true)->exists();
-        $legacy = DB::table('patient_portal_links')->where('user_id', $user->getAuthIdentifier())->where('status', 'verified')->whereNull('revoked_at')->exists();
-        return $canonical || $legacy ? $account : null;
+        return $canonical ? $account : null;
     }
 
     private function address(mixed $value): ?array

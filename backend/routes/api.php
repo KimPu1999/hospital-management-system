@@ -156,6 +156,8 @@ Route::prefix('v1')->group(function () {
     }
     Route::middleware(['web', 'auth:sanctum', 'revoked.session'])->prefix('patient-portal')->group(function (): void {
         Route::get('/me', [PatientPortalController::class, 'me']);
+        Route::get('/identity-status', [PatientPortalController::class, 'identityStatus']);
+        Route::post('/identity-recovery', [PatientPortalController::class, 'requestIdentityRecovery']);
         Route::get('/context', [PatientPortalController::class, 'context']);
         Route::get('/preferences', [PatientPortalController::class, 'preferences']);
         Route::patch('/preferences', [PatientPortalController::class, 'updatePreferences']);

@@ -22,7 +22,36 @@ class PatientPortalController
     {
         if (! $request->user()) return $this->error('Unauthenticated.', 'UNAUTHENTICATED', 401, $request);
         $account = $this->accountQuery($request)->first(['id', 'tenant_id', 'status', 'preferred_locale', 'theme']);
-        return response()->json(['success' => true, 'data' => ['user' => ['id' => $request->user()->id, 'name' => $request->user()->name, 'email' => $request->user()->email], 'account' => $account, 'link_status' => $account ? 'linked' : 'unlinked'], 'meta' => ['request_id' => $request->header('X-Request-ID')]]);
+        $canonicalLink = $account && DB::table('patient_account_links')->where('portal_account_id', $account->id)->where('tenant_id', $account->tenant_id)->where('verification_status', 'verified')->where('is_active', true)->exists();
+        $linkStatus = ! $account ? 'unlinked' : ($canonicalLink ? 'linked' : ($account->status === 'active' ? 'pending_link' : 'pending_verification'));
+        return response()->json(['success' => true, 'data' => ['user' => ['id' => $request->user()->id, 'name' => $request->user()->name, 'email' => $request->user()->email], 'account' => $account, 'link_status' => $linkStatus], 'meta' => ['request_id' => $request->header('X-Request-ID')]]);
+    }
+
+    public function identityStatus(Request $request): JsonResponse
+    {
+        if (! $request->user()) return $this->error('Unauthenticated.', 'UNAUTHENTICATED', 401, $request);
+        $account = DB::table('patient_portal_accounts')->where('user_id', $request->user()->getAuthIdentifier())->first(['id', 'tenant_id', 'status', 'created_at']);
+        if (! $account) {
+            return response()->json(['success' => true, 'data' => ['state' => 'unlinked', 'account' => null, 'verified_links' => 0, 'recovery' => ['available' => false, 'reason' => 'HOSPITAL_ASSISTED_LINK_REQUIRED']]], 200);
+        }
+        $verifiedLinks = DB::table('patient_account_links')->where('portal_account_id', $account->id)->where('tenant_id', $account->tenant_id)->where('verification_status', 'verified')->where('is_active', true)->count();
+        $state = $account->status === 'active' && $verifiedLinks > 0 ? 'verified' : ($account->status === 'active' ? 'pending_link' : 'pending_verification');
+        return response()->json(['success' => true, 'data' => ['state' => $state, 'account' => $account, 'verified_links' => $verifiedLinks, 'recovery' => ['available' => $state !== 'verified', 'methods' => ['hospital_assisted', 'document_review', 'contact_plus_evidence']]]], 200);
+    }
+
+    public function requestIdentityRecovery(Request $request): JsonResponse
+    {
+        if (! $request->user()) return $this->error('Unauthenticated.', 'UNAUTHENTICATED', 401, $request);
+        $account = DB::table('patient_portal_accounts')->where('user_id', $request->user()->getAuthIdentifier())->first(['id', 'tenant_id', 'status']);
+        if (! $account) return $this->error('A hospital-assisted patient identity link is required. No automatic verification was performed.', 'IDENTITY_LINK_REQUIRED', 409, $request);
+        $verified = DB::table('patient_account_links')->where('portal_account_id', $account->id)->where('tenant_id', $account->tenant_id)->where('verification_status', 'verified')->where('is_active', true)->exists();
+        if ($account->status === 'active' && $verified) return $this->error('This patient identity is already verified and active.', 'IDENTITY_ALREADY_VERIFIED', 409, $request);
+        $data = $request->validate(['method' => ['required', 'in:hospital_assisted,document_review,contact_plus_evidence']]);
+        $pending = DB::table('patient_identity_verification_requests')->where('portal_account_id', $account->id)->whereIn('status', ['pending', 'submitted', 'under_review'])->exists();
+        if ($pending) return $this->error('An identity verification request is already in progress.', 'VERIFICATION_PENDING', 409, $request);
+        $id = (string) Str::uuid();
+        DB::table('patient_identity_verification_requests')->insert(['id' => $id, 'tenant_id' => $account->tenant_id, 'portal_account_id' => $account->id, 'status' => 'pending', 'method' => $data['method'], 'submitted_at' => now()]);
+        return response()->json(['success' => true, 'message' => 'Identity recovery request submitted for authorized hospital review. No identity was automatically verified.', 'data' => ['id' => $id, 'status' => 'pending']], 202);
     }
 
     public function context(Request $request): JsonResponse
@@ -34,7 +63,7 @@ class PatientPortalController
             ->leftJoin('patient_names as n', function ($join): void { $join->on('n.patient_id', '=', 'p.id')->where('n.is_current', true); })
             ->where('a.user_id', $request->user()->getAuthIdentifier())
             ->where('l.verification_status', 'verified')->where('l.is_active', true)
-            ->whereNull('l.revoked_at')->get(['l.id as link_id', 'l.tenant_id', 'p.id as patient_id', 'p.canonical_mrn', 'p.status', 'n.preferred_name', 'n.english_full_name', 'n.myanmar_full_name']);
+            ->get(['l.id as link_id', 'l.tenant_id', 'p.id as patient_id', 'p.canonical_mrn', 'p.status', 'n.preferred_name', 'n.english_full_name', 'n.myanmar_full_name']);
         return response()->json(['success' => true, 'data' => ['contexts' => $links->map(fn ($link) => ['id' => $link->link_id, 'tenant_id' => $link->tenant_id, 'patient_id' => $link->patient_id, 'mrn' => $link->canonical_mrn, 'status' => $link->status, 'display_name' => $link->preferred_name ?: $link->english_full_name ?: $link->myanmar_full_name])->values()], 'meta' => ['request_id' => $request->header('X-Request-ID')]]);
     }
 
@@ -64,7 +93,7 @@ class PatientPortalController
     {
         if ($denied = $this->denyNonPatient($request)) return $denied;
         [$tenant, $patientIds] = $this->patientContext($request);
-        if ($resource === 'profile') return response()->json(['success'=>true,'data'=>['user'=>$request->user(),'patients'=>DB::table('patient_portal_links as l')->join('patients as p','p.id','=','l.patient_id')->leftJoin('patient_names as n',function($join){$join->on('n.patient_id','=','p.id')->where('n.is_current',true);})->where('l.user_id',$request->user()->getAuthIdentifier())->where('l.tenant_id',$tenant)->where('l.status','verified')->whereNull('l.revoked_at')->get(['p.id','p.canonical_mrn','p.status','n.english_full_name','n.myanmar_full_name'])]]);
+        if ($resource === 'profile') return response()->json(['success'=>true,'data'=>['user'=>$request->user(),'patients'=>DB::table('patient_account_links as l')->join('patient_portal_accounts as a','a.id','=','l.portal_account_id')->join('patients as p','p.id','=','l.patient_id')->leftJoin('patient_names as n',function($join){$join->on('n.patient_id','=','p.id')->where('n.is_current',true);})->where('a.user_id',$request->user()->getAuthIdentifier())->where('l.tenant_id',$tenant)->where('a.status','active')->where('l.verification_status','verified')->where('l.is_active',true)->get(['p.id','p.canonical_mrn','p.status','n.english_full_name','n.myanmar_full_name'])]]);
         $query = match ($resource) {
             'appointments' => DB::table('appointments')->where('tenant_id',$tenant)->whereIn('patient_id',$patientIds)->orderBy('starts_at'),
             'prescriptions' => DB::table('prescriptions')->where('tenant_id',$tenant)->whereIn('patient_id',$patientIds)->whereNotNull('signed_at')->whereNull('cancelled_at')->orderByDesc('signed_at'),
@@ -139,7 +168,7 @@ class PatientPortalController
             $user = User::where('email', strtolower(trim($data['email'])))->first();
             $linked = $user && $user->is_active && in_array($user->status ?? 'active', ['active'], true)
                 && Hash::check($data['password'], $user->password)
-                && DB::table('patient_portal_links')->where('user_id', $user->id)->where('status', 'verified')->whereNull('revoked_at')->exists();
+                && DB::table('patient_portal_accounts as a')->join('patient_account_links as l', 'l.portal_account_id', '=', 'a.id')->where('a.user_id', $user->id)->where('a.status', 'active')->whereColumn('a.tenant_id', 'l.tenant_id')->where('l.verification_status', 'verified')->where('l.is_active', true)->exists();
             if (! $linked) return response()->json(['success' => false, 'message' => 'Unable to authenticate with the supplied credentials.', 'code' => 'INVALID_CREDENTIALS'], 401);
             $request->session()->regenerate();
             Auth::guard('web')->login($user);
@@ -174,8 +203,8 @@ class PatientPortalController
 
     private function denyNonPatient(Request $request): ?JsonResponse
     {
-        $query = DB::table('patient_portal_links')->where('user_id', $request->user()->getAuthIdentifier())->where('status', 'verified')->whereNull('revoked_at');
-        if ($tenant = $request->header('X-Tenant-ID')) $query->where('tenant_id', $tenant);
+        $query = DB::table('patient_portal_accounts as a')->join('patient_account_links as l', 'l.portal_account_id', '=', 'a.id')->where('a.user_id', $request->user()->getAuthIdentifier())->where('a.status', 'active')->whereColumn('a.tenant_id', 'l.tenant_id')->where('l.verification_status', 'verified')->where('l.is_active', true);
+        if ($tenant = $request->header('X-Tenant-ID')) $query->where('l.tenant_id', $tenant);
         return $query->exists() ? null : response()->json(['success' => false, 'message' => 'A verified patient portal identity is required.', 'code' => 'PATIENT_PORTAL_FORBIDDEN'], 403);
     }
 
@@ -184,6 +213,6 @@ class PatientPortalController
         return DB::table('patient_portal_accounts')->where('user_id', $request->user()->getAuthIdentifier())->where('status', 'active');
     }
 
-    private function patientContext(Request $request): array { $query=DB::table('patient_portal_links')->where('user_id',$request->user()->getAuthIdentifier())->where('status','verified')->whereNull('revoked_at'); $tenant=$request->attributes->get('tenant_id') ?: $request->header('X-Tenant-ID'); if($tenant)$query->where('tenant_id',$tenant);$links=$query->get(['tenant_id','patient_id']);return [(string)($links->first()->tenant_id??''),$links->pluck('patient_id')->map(fn($id)=>(string)$id)->all()]; }
+    private function patientContext(Request $request): array { $query=DB::table('patient_portal_accounts as a')->join('patient_account_links as l','l.portal_account_id','=','a.id')->where('a.user_id',$request->user()->getAuthIdentifier())->where('a.status','active')->whereColumn('a.tenant_id','l.tenant_id')->where('l.verification_status','verified')->where('l.is_active',true); $tenant=$request->attributes->get('tenant_id') ?: $request->header('X-Tenant-ID'); if($tenant)$query->where('l.tenant_id',$tenant);$links=$query->get(['l.tenant_id','l.patient_id']);return [(string)($links->first()->tenant_id??''),$links->pluck('patient_id')->map(fn($id)=>(string)$id)->all()]; }
     private function error(string $message,string $code,int $status,Request $request): JsonResponse { return response()->json(['success'=>false,'message'=>$message,'code'=>$code,'meta'=>['request_id'=>$request->header('X-Request-ID')]],$status); }
 }

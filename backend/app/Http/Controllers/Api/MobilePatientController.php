@@ -405,9 +405,7 @@ final class MobilePatientController
 
     private function verifiedLinks(object $account): \Illuminate\Support\Collection
     {
-        $links = DB::table('patient_account_links')->where('portal_account_id', $account->id)->where('tenant_id', $account->tenant_id)->where('verification_status', 'verified')->where('is_active', true)->get(['tenant_id', 'patient_id']);
-        if ($links->isEmpty()) $links = DB::table('patient_portal_links')->where('user_id', $account->user_id)->where('tenant_id', $account->tenant_id)->where('status', 'verified')->whereNull('revoked_at')->get(['tenant_id', 'patient_id']);
-        return $links;
+        return DB::table('patient_account_links')->where('portal_account_id', $account->id)->where('tenant_id', $account->tenant_id)->where('verification_status', 'verified')->where('is_active', true)->get(['tenant_id', 'patient_id']);
     }
 
     private function activeContext(Request $request): ?array

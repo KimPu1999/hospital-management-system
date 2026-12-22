@@ -26,9 +26,6 @@ final class PatientSettingsController
         $sessions = DB::table('sessions')->where('user_id', $user->id)->whereNull('revoked_at')->where('expires_at', '>', now())->count();
         $devices = DB::table('user_devices')->where('user_id', $user->id)->whereNull('revoked_at')->count();
         $links = DB::table('patient_account_links')->where('portal_account_id', $account->id)->get(['patient_id', 'verification_status', 'is_active', 'verified_at']);
-        if ($links->isEmpty()) {
-            $links = DB::table('patient_portal_links')->where('user_id', $user->id)->where('tenant_id', $account->tenant_id)->whereNull('revoked_at')->get(['patient_id', 'status as verification_status', DB::raw('true as is_active'), 'verified_at']);
-        }
         $contacts = $context ? DB::table('patient_contacts')->whereIn('patient_id', $context['patient_ids'])->whereIn('verification_status', ['verified', 'confirmed'])->get(['contact_type', 'value_original', 'verification_status', 'is_primary']) : collect();
         $sharing = $context ? DB::table('patient_health_sharing_grants')->where('tenant_id', $account->tenant_id)->where('portal_account_id', $account->id)->whereIn('patient_id', $context['patient_ids'])->whereNull('revoked_at')->where(function ($q): void { $q->whereNull('expires_at')->orWhere('expires_at', '>', now()); })->count() : 0;
         $consents = $context ? DB::table('patient_consents')->whereIn('patient_id', $context['patient_ids'])->where('decision', 'granted')->whereNull('withdrawn_at')->count() : 0;
@@ -213,7 +210,7 @@ final class PatientSettingsController
     }
 
     private function account(Request $request): ?object { return DB::table('patient_portal_accounts')->where('user_id', $request->user()?->getAuthIdentifier())->where('status', 'active')->first(['id', 'tenant_id', 'status', 'preferred_locale', 'theme', 'created_at']); }
-    private function context(object $account): ?array { $links = DB::table('patient_account_links')->where('portal_account_id', $account->id)->where('tenant_id', $account->tenant_id)->where('verification_status', 'verified')->where('is_active', true)->get(['patient_id']); if ($links->isEmpty()) $links = DB::table('patient_portal_links')->where('user_id', request()->user()->getAuthIdentifier())->where('tenant_id', $account->tenant_id)->where('status', 'verified')->whereNull('revoked_at')->get(['patient_id']); return $links->isEmpty() ? null : ['patient_ids' => $links->pluck('patient_id')->map(fn ($id) => (string) $id)->all()]; }
+    private function context(object $account): ?array { $links = DB::table('patient_account_links')->where('portal_account_id', $account->id)->where('tenant_id', $account->tenant_id)->where('verification_status', 'verified')->where('is_active', true)->get(['patient_id']); return $links->isEmpty() ? null : ['patient_ids' => $links->pluck('patient_id')->map(fn ($id) => (string) $id)->all()]; }
     private function maskEmail(string $email): string { [$local, $domain] = array_pad(explode('@', $email, 2), 2, ''); return $local === '' || $domain === '' ? '***' : substr($local, 0, 1).'***@'.$domain; }
     private function maskContact(string $value, string $type): string { $clean = preg_replace('/\s+/', '', $value) ?: ''; return $type === 'email' ? $this->maskEmail($clean) : (strlen($clean) > 4 ? str_repeat('*', max(0, strlen($clean) - 4)).substr($clean, -4) : '***'); }
     private function safeUserAgent(?string $agent): string { return trim(preg_replace('/\s+/', ' ', (string) $agent)) ?: 'Unknown application'; }

@@ -22,15 +22,29 @@ const sections = [
 export default function PatientSettingsPage() {
   const [settings, setSettings] = useState<SettingsData | null>(null);
   const [privacy, setPrivacy] = useState<PrivacyData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [privacyError, setPrivacyError] = useState('');
   const [preferences, setPreferences] = useState<Preferences>({ locale: 'en', theme: 'system', timezone: 'Asia/Yangon', text_size: 'default', date_format: 'YYYY-MM-DD', time_format: '24h', reduced_motion: false, high_contrast: false, comfortable_spacing: false });
   const [password, setPassword] = useState({ current_password: '', password: '', password_confirmation: '' });
   const [notice, setNotice] = useState(''); const [error, setError] = useState(''); const [saving, setSaving] = useState(false);
 
   async function load() {
+    setLoading(true); setError(''); setPrivacyError('');
     try {
-      const [summary, pref, privacySummary] = await Promise.all([api<{ data: SettingsData }>('/patient/settings'), api<{ data: { preferences: Preferences } }>('/patient/settings/preferences'), api<{ data: PrivacyData }>('/patient/privacy/summary')]);
-      setSettings(summary.data); setPreferences(pref.data.preferences); setPrivacy(privacySummary.data);
+      const [summary, pref, privacySummary] = await Promise.allSettled([
+        api<{ data: SettingsData }>('/patient/settings'),
+        api<{ data: { preferences: Preferences } }>('/patient/settings/preferences'),
+        api<{ data: PrivacyData }>('/patient/privacy/summary'),
+      ]);
+      if (summary.status === 'rejected' || pref.status === 'rejected') {
+        const reason = summary.status === 'rejected' ? summary.reason : pref.status === 'rejected' ? pref.reason : new Error('Required settings response was not returned.');
+        throw reason;
+      }
+      setSettings(summary.value.data); setPreferences(pref.value.data.preferences);
+      if (privacySummary.status === 'fulfilled') setPrivacy(privacySummary.value.data);
+      else setPrivacyError(privacySummary.reason instanceof ApiError ? privacySummary.reason.message : 'Privacy summary is temporarily unavailable.');
     } catch (reason) { setError(reason instanceof ApiError ? reason.message : 'Unable to load account settings.'); }
+    finally { setLoading(false); }
   }
   useEffect(() => { void load(); }, []);
 
@@ -43,7 +57,8 @@ export default function PatientSettingsPage() {
     <div className="page-heading"><span className="eyebrow">ACCOUNT CONTROL CENTER</span><h2>Account settings</h2><p>Manage your portal account, preferences, security and privacy boundaries.</p></div>
     <nav className="settings-tabs" aria-label="Account settings sections">{sections.map(([label, href]) => <Link className={section === label.toLowerCase().replace(' center', '') ? 'settings-tab active' : 'settings-tab'} href={href} key={href}>{label}</Link>)}</nav>
     {notice ? <p className="settings-notice" role="status">{notice}</p> : null}{error ? <p className="settings-error" role="alert">{error}</p> : null}
-    {!settings ? <div className="empty-card"><strong>Loading secure settings…</strong>Account information is loaded from the authenticated Laravel session.</div> : <>
+    {loading ? <div className="empty-card"><strong>Loading secure settings…</strong>Account information is loaded from the authenticated Laravel session.</div> : error && !settings ? <div className="empty-card"><strong>Secure settings could not be loaded</strong><span>{error}</span><button className="primary-button" type="button" onClick={() => void load()}>Retry</button></div> : !settings ? <div className="empty-card"><strong>Secure settings are unavailable</strong><span>No authenticated account settings were returned.</span><button className="primary-button" type="button" onClick={() => void load()}>Retry</button></div> : <>
+      {privacyError ? <p className="settings-error" role="status">{privacyError} Account and preference settings remain available.</p> : null}
       {section === 'account' ? <AccountSection settings={settings} /> : null}
       {section === 'preferences' ? <PreferencesSection preferences={preferences} setPreferences={setPreferences} save={savePreferences} saving={saving} /> : null}
       {section === 'security' ? <SecuritySection settings={settings} password={password} setPassword={setPassword} changePassword={changePassword} saving={saving} /> : null}

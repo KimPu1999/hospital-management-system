@@ -31,13 +31,7 @@ Broadcast::channel('conversations.{conversationId}', static function ($user, str
 });
 
 Broadcast::channel('patients.{patientId}.queue', static function ($user, string $patientId): bool {
-    return DB::table('patient_portal_links')
-        ->where('user_id', $user->getAuthIdentifier())
-        ->where('patient_id', $patientId)
-        ->where('status', 'verified')
-        ->whereNull('revoked_at')
-        ->exists()
-        || DB::table('patient_account_links as l')
+    return DB::table('patient_account_links as l')
             ->join('patient_portal_accounts as a', 'a.id', '=', 'l.portal_account_id')
             ->where('a.user_id', $user->getAuthIdentifier())
             ->where('l.patient_id', $patientId)

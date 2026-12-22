@@ -40,16 +40,6 @@ final class PatientPortalScope
             }
         }
 
-        // Phase 05 legacy links remain a valid source until all accounts are
-        // migrated to patient_account_links.
-        $legacyLinks = DB::table('patient_portal_links')
-            ->where('tenant_id', $tenantId)
-            ->where('user_id', $userId)
-            ->where('status', 'verified')
-            ->whereNull('revoked_at')
-            ->get(['patient_id']);
-        foreach ($legacyLinks as $link) $patients[(string) $link->patient_id] = true;
-
         if (! $account || $patients === []) return null;
 
         return [

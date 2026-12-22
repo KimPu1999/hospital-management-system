@@ -14,6 +14,8 @@ class ProvisionDevelopmentAccounts extends Command
     protected $signature = 'medicore:provision-dev-accounts {--force-local : Allow provisioning when APP_ENV is not local/testing}';
     protected $description = 'Provision explicitly configured, idempotent local development accounts and scoped workspaces';
 
+    private const DEVELOPMENT_PATIENT_EMAIL = 'patient@example.test';
+
     private const ACCOUNT_SPECS = [
         'platform_admin' => ['name' => 'MEDICORE Platform Administrator', 'role' => 'platform_administrator', 'email' => 'MEDICORE_DEV_PLATFORM_ADMIN_EMAIL', 'password' => 'MEDICORE_DEV_PLATFORM_ADMIN_PASSWORD'],
         'hospital_admin' => ['name' => 'MEDICORE Hospital Administrator', 'role' => 'hospital_administrator', 'email' => 'MEDICORE_DEV_HOSPITAL_ADMIN_EMAIL', 'password' => 'MEDICORE_DEV_HOSPITAL_ADMIN_PASSWORD'],
@@ -44,6 +46,20 @@ class ProvisionDevelopmentAccounts extends Command
             }
             $configured[$key] = [$spec, $email, $password];
         }
+
+        // Older local fixtures created the synthetic patient with only the
+        // legacy patient_portal_links row. Keep that fixture recoverable even
+        // when no patient password is configured: existing credentials are
+        // never changed and no real account is selected by this fallback.
+        if (! isset($configured['patient'])) {
+            $developmentPatientEmail = strtolower(trim((string) env('MEDICORE_DEV_PATIENT_EMAIL', self::DEVELOPMENT_PATIENT_EMAIL)));
+            $existingDevelopmentPatient = User::where('email', $developmentPatientEmail)
+                ->where('name', 'MEDICORE Development Patient')
+                ->exists();
+            if ($existingDevelopmentPatient) {
+                $configured['patient'] = [self::ACCOUNT_SPECS['patient'], $developmentPatientEmail, null];
+            }
+        }
         if ($configured === []) {
             $this->error('No development account credentials are configured. Set MEDICORE_DEV_*_EMAIL and MEDICORE_DEV_*_PASSWORD.');
             return self::FAILURE;
@@ -61,6 +77,9 @@ class ProvisionDevelopmentAccounts extends Command
                 foreach ($configured as $key => [$spec, $email, $password]) {
                     $user = User::where('email', strtolower($email))->first();
                     if (! $user) {
+                        if ($password === null) {
+                            throw new \RuntimeException('The synthetic development patient does not exist and MEDICORE_DEV_PATIENT_PASSWORD is not configured.');
+                        }
                         $user = User::forceCreate(['id' => (string) Str::uuid(), 'name' => $spec['name'], 'email' => strtolower($email), 'password' => Hash::make($password), 'is_active' => true, 'status' => 'active', 'email_verified_at' => now()]);
                         $created[] = $key;
                     }
@@ -71,10 +90,23 @@ class ProvisionDevelopmentAccounts extends Command
                     if ($key === 'patient') {
                         $patient = Patient::where(['tenant_id' => $tenantId, 'canonical_mrn' => 'DEV-'.$user->id])->first();
                         if (! $patient) {
+                            $legacyPatientId = DB::table('patient_portal_links')->where('tenant_id', $tenantId)->where('user_id', $user->id)->where('status', 'verified')->whereNull('revoked_at')->value('patient_id');
+                            $patient = $legacyPatientId ? Patient::where('id', $legacyPatientId)->where('tenant_id', $tenantId)->first() : null;
+                        }
+                        if (! $patient) {
                             $patient = new Patient();
                             $patient->forceFill(['id' => (string) Str::uuid(), 'tenant_id' => $tenantId, 'canonical_mrn' => 'DEV-'.$user->id, 'status' => 'active', 'preferred_language' => 'en']);
-                            $patient->save();
                         }
+                        $patient->forceFill(['tenant_id' => $tenantId, 'canonical_mrn' => $patient->canonical_mrn ?: 'DEV-'.$user->id, 'status' => 'active', 'preferred_language' => $patient->preferred_language ?: 'en', 'archived_at' => null, 'updated_at' => now()]);
+                        $patient->save();
+
+                        $patientName = DB::table('patient_names')->where('patient_id', $patient->id)->where('name_type', 'legal')->where('is_current', true)->first();
+                        if ($patientName) {
+                            DB::table('patient_names')->where('id', $patientName->id)->update(['english_full_name' => $patientName->english_full_name ?: $spec['name'], 'preferred_name' => $patientName->preferred_name ?: $spec['name']]);
+                        } else {
+                            DB::table('patient_names')->insert(['id' => (string) Str::uuid(), 'patient_id' => $patient->id, 'name_type' => 'legal', 'english_full_name' => $spec['name'], 'preferred_name' => $spec['name'], 'is_current' => true, 'valid_from' => now()]);
+                        }
+                        DB::table('patient_demographics')->updateOrInsert(['patient_id' => $patient->id], ['updated_at' => now()]);
                         $portalAccount = DB::table('patient_portal_accounts')->where('user_id', $user->id)->first();
                         $portalAccountId = (string) ($portalAccount?->id ?? Str::uuid());
                         DB::table('patient_portal_accounts')->updateOrInsert(['user_id' => $user->id], [
@@ -91,6 +123,9 @@ class ProvisionDevelopmentAccounts extends Command
                             ['id' => (string) (DB::table('patient_account_links')->where('portal_account_id', $portalAccountId)->where('patient_id', $patient->id)->value('id') ?? Str::uuid()), 'tenant_id' => $tenantId, 'verification_status' => 'verified', 'is_active' => true, 'verified_at' => now(), 'created_at' => now()]
                         );
                         DB::table('patient_portal_links')->updateOrInsert(['tenant_id' => $tenantId, 'patient_id' => $patient->id, 'user_id' => $user->id], ['status' => 'verified', 'verified_at' => now()]);
+                        $portalPreferences = DB::table('patient_portal_preferences')->where('portal_account_id', $portalAccountId)->first();
+                        DB::table('patient_portal_preferences')->updateOrInsert(['portal_account_id' => $portalAccountId], ['id' => (string) ($portalPreferences?->id ?? Str::uuid()), 'tenant_id' => $tenantId, 'locale' => $portalPreferences?->locale ?? $portalAccount?->preferred_locale ?? 'en', 'timezone' => $portalPreferences?->timezone ?? 'Asia/Yangon', 'theme' => $portalPreferences?->theme ?? $portalAccount?->theme ?? 'system', 'notification_settings' => $portalPreferences?->notification_settings ?? json_encode(new \stdClass()), 'updated_at' => now()]);
+                        DB::table('patient_hospital_registrations')->updateOrInsert(['patient_id' => $patient->id, 'hospital_id' => $hospitalId, 'branch_id' => $branchId], ['id' => (string) (DB::table('patient_hospital_registrations')->where('patient_id', $patient->id)->where('hospital_id', $hospitalId)->where('branch_id', $branchId)->value('id') ?? Str::uuid()), 'tenant_id' => $tenantId, 'registration_type' => 'development', 'registration_status' => 'active', 'registration_number' => 'DEV-'.$user->id, 'registered_at' => now()]);
                     }
                 }
                 return [$tenantId, $hospitalId, $branchId, $created];
