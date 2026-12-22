@@ -60,3 +60,46 @@ class PatientDashboard {
     );
   }
 }
+
+class DirectoryHospital {
+  const DirectoryHospital({required this.id, required this.name, this.nameMy, this.code, this.type, this.city, this.locality, this.description, this.address, this.contacts = const [], this.branches = const [], this.departments = const [], this.services = const [], this.favorite = false, this.emergencyStatus = 'unknown', this.verifiedAt, this.viewedAt});
+  final String id;
+  final String name;
+  final String? nameMy;
+  final String? code;
+  final String? type;
+  final String? city;
+  final String? locality;
+  final String? description;
+  final Map<String, dynamic>? address;
+  final List<Map<String, dynamic>> contacts;
+  final List<Map<String, dynamic>> branches;
+  final List<Map<String, dynamic>> departments;
+  final List<Map<String, dynamic>> services;
+  final bool favorite;
+  final String emergencyStatus;
+  final String? verifiedAt;
+  final String? viewedAt;
+
+  factory DirectoryHospital.fromJson(Map<String, dynamic> json) => DirectoryHospital(
+    id: json['id']?.toString() ?? '',
+    name: json['name']?.toString() ?? 'Published hospital',
+    nameMy: json['name_my']?.toString(),
+    code: json['code']?.toString(),
+    type: json['type']?.toString(),
+    city: json['city']?.toString(),
+    locality: json['locality']?.toString(),
+    description: json['description']?.toString(),
+    address: json['address'] is Map ? Map<String, dynamic>.from(json['address'] as Map) : null,
+    contacts: _maps(json['contacts']),
+    branches: _maps(json['branches']),
+    departments: _maps(json['departments']),
+    services: _maps(json['services']),
+    favorite: json['favorite'] == true,
+    emergencyStatus: (json['emergency'] is Map ? (json['emergency'] as Map)['status'] : null)?.toString() ?? 'unknown',
+    verifiedAt: json['verified_at']?.toString(),
+    viewedAt: json['viewed_at']?.toString(),
+  );
+
+  static List<Map<String, dynamic>> _maps(dynamic value) => value is List ? value.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList() : <Map<String, dynamic>>[];
+}

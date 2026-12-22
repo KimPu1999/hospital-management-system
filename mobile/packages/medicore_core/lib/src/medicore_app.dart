@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'api_client.dart';
 import 'auth_session.dart';
+import 'directory_page.dart';
 import 'models.dart';
 
 class MedicoreApp extends StatefulWidget {
@@ -82,7 +83,7 @@ class _HomePageState extends State<_HomePage> {
     }
   }
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.config.title), actions: [IconButton(onPressed: _selectContext, icon: const Icon(Icons.account_tree_outlined), tooltip: 'Change patient context'), IconButton(onPressed: () => widget.session.logout(), icon: const Icon(Icons.logout), tooltip: 'Sign out')]),
+    appBar: AppBar(title: Text(widget.config.title), actions: [IconButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HospitalDirectoryPage(session: widget.session))), icon: const Icon(Icons.local_hospital_outlined), tooltip: 'Hospital directory'), IconButton(onPressed: _selectContext, icon: const Icon(Icons.account_tree_outlined), tooltip: 'Change patient context'), IconButton(onPressed: () => widget.session.logout(), icon: const Icon(Icons.logout), tooltip: 'Sign out')]),
     body: RefreshIndicator(onRefresh: () async { setState(() => dashboard = widget.session.client.request(widget.config.dashboardPath)); await dashboard; }, child: FutureBuilder<Map<String, dynamic>>(
       future: dashboard,
       builder: (context, snapshot) {

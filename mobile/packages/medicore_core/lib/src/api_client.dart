@@ -61,9 +61,24 @@ class MedicoreApiClient {
   Future<void> revokeSession(String id) async { await request('/mobile/security/sessions/$id', method: 'DELETE'); }
   Future<Map<String, dynamic>> identity() => request('/mobile/patient/identity');
   Future<Map<String, dynamic>> createIdentityRequest(String method) => request('/mobile/patient/identity/requests', method: 'POST', body: {'method': method});
+  Future<Map<String, dynamic>> directoryHospitals({String? query, int page = 1, int perPage = 20}) => request(_query('/directory/hospitals', {'query': query, 'page': '$page', 'per_page': '$perPage'}));
+  Future<Map<String, dynamic>> directoryHospital(String id) => request('/directory/hospitals/$id');
+  Future<Map<String, dynamic>> directoryFavorites() => request('/patient/hospitals/favorites');
+  Future<Map<String, dynamic>> setHospitalFavorite(String id) => request('/patient/hospitals/favorites/$id', method: 'PUT');
+  Future<Map<String, dynamic>> removeHospitalFavorite(String id) => request('/patient/hospitals/favorites/$id', method: 'DELETE');
+  Future<Map<String, dynamic>> recentHospitals() => request('/patient/hospitals/recent');
+  Future<Map<String, dynamic>> recordRecentHospital(String id) => request('/patient/hospitals/recent', method: 'POST', body: {'hospital_id': id});
+  Future<Map<String, dynamic>> clearRecentHospitals() => request('/patient/hospitals/recent', method: 'DELETE');
   Future<String> installationReference() async { var value = await storage.read(key: 'medicore_installation_reference'); if (value == null || value.isEmpty) { final random = Random.secure(); value = List<String>.generate(24, (_) => random.nextInt(16).toRadixString(16)).join(); await storage.write(key: 'medicore_installation_reference', value: value); } return value; }
   Future<void> setContext({required String tenantId, String? hospitalId, String? branchId}) async { await storage.write(key: 'medicore_tenant_id', value: tenantId); if (hospitalId == null) { await storage.delete(key: 'medicore_hospital_id'); } else { await storage.write(key: 'medicore_hospital_id', value: hospitalId); } if (branchId == null) { await storage.delete(key: 'medicore_branch_id'); } else { await storage.write(key: 'medicore_branch_id', value: branchId); } }
   Future<void> logout() async { try { await request('/mobile/auth/logout', method: 'POST'); } finally { await storage.delete(key: tokenKey); await storage.delete(key: 'medicore_tenant_id'); await storage.delete(key: 'medicore_hospital_id'); await storage.delete(key: 'medicore_branch_id'); } }
+
+  String _query(String path, Map<String, String?> parameters) {
+    final values = <String, String>{};
+    parameters.forEach((key, value) { if (value != null && value.isNotEmpty) values[key] = value; });
+    final query = Uri(queryParameters: values).query;
+    return query.isEmpty ? path : '$path?$query';
+  }
 
   static String _defaultBaseUrl() {
     const configured = String.fromEnvironment('API_BASE_URL');

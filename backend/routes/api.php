@@ -49,6 +49,7 @@ use App\Http\Controllers\Api\PatientSupportController;
 use App\Http\Controllers\Api\PatientSettingsController;
 use App\Http\Controllers\Api\PatientSearchController;
 use App\Http\Controllers\Api\MobilePatientController;
+use App\Http\Controllers\Api\PatientDirectoryController;
 Route::prefix('v1')->group(function () {
     Route::get('/health', [HealthController::class, 'health']);
     Route::get('/ready', [HealthController::class, 'ready']);
@@ -109,6 +110,17 @@ Route::prefix('v1')->group(function () {
     Route::get('/patient-portal/health', [PatientPortalController::class, 'health']);
     Route::post('/mobile/auth/register', [MobilePatientController::class, 'register']);
     Route::post('/mobile/auth/login', [MobilePatientController::class, 'login']);
+    Route::get('/directory/hospitals', [PatientDirectoryController::class, 'hospitals']);
+    Route::get('/directory/hospitals/{hospitalId}', [PatientDirectoryController::class, 'showHospital'])->whereUuid('hospitalId');
+    Route::get('/directory/hospitals/{hospitalId}/branches', [PatientDirectoryController::class, 'branches'])->whereUuid('hospitalId');
+    Route::get('/directory/hospitals/{hospitalId}/departments', [PatientDirectoryController::class, 'departments'])->whereUuid('hospitalId');
+    Route::get('/directory/hospitals/{hospitalId}/contacts', [PatientDirectoryController::class, 'contacts'])->whereUuid('hospitalId');
+    Route::get('/directory/hospitals/{hospitalId}/schedules', [PatientDirectoryController::class, 'schedules'])->whereUuid('hospitalId');
+    Route::get('/directory/hospitals/{hospitalId}/emergency', [PatientDirectoryController::class, 'emergency'])->whereUuid('hospitalId');
+    Route::get('/directory/branches/{branchId}', [PatientDirectoryController::class, 'showBranch'])->whereUuid('branchId');
+    Route::get('/directory/departments/{departmentId}', [PatientDirectoryController::class, 'showDepartment'])->whereUuid('departmentId');
+    Route::get('/directory/specialties', [PatientDirectoryController::class, 'specialties']);
+    Route::get('/directory/services', [PatientDirectoryController::class, 'services']);
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::post('/mobile/auth/logout', [MobilePatientController::class, 'logout']);
         Route::get('/mobile/auth/me', [MobilePatientController::class, 'me']);
@@ -132,6 +144,12 @@ Route::prefix('v1')->group(function () {
         Route::get('/mobile/push-subscriptions', [MobilePatientController::class, 'notificationCapabilities']);
         Route::post('/mobile/push-subscriptions', [MobilePatientController::class, 'pushUnavailable']);
         Route::delete('/mobile/push-subscriptions/{id}', [MobilePatientController::class, 'pushUnavailable'])->whereUuid('id');
+        Route::get('/patient/hospitals/favorites', [PatientDirectoryController::class, 'favorites']);
+        Route::put('/patient/hospitals/favorites/{hospitalId}', [PatientDirectoryController::class, 'setFavorite'])->whereUuid('hospitalId');
+        Route::delete('/patient/hospitals/favorites/{hospitalId}', [PatientDirectoryController::class, 'removeFavorite'])->whereUuid('hospitalId');
+        Route::get('/patient/hospitals/recent', [PatientDirectoryController::class, 'recent']);
+        Route::post('/patient/hospitals/recent', [PatientDirectoryController::class, 'addRecent']);
+        Route::delete('/patient/hospitals/recent', [PatientDirectoryController::class, 'clearRecent']);
     });
     foreach (['email/request','email/verify','phone/request','phone/verify','mfa/verify','mfa/enroll','mfa/confirm','mfa/recovery','forgot-password','reset-password','recovery/request'] as $action) {
         Route::post('/mobile/auth/'.$action, [MobilePatientController::class, 'verificationUnavailable']);

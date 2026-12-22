@@ -114,7 +114,11 @@ class PatientPortalController
     }
     public function publicIndex(Request $request, string $resource, ?string $slug = null): JsonResponse
     {
-        $query = match ($resource) { 'hospitals' => DB::table('hospitals')->select(['id','name','code','organization_id']), 'doctors' => DB::table('practitioners')->where('status','active')->select(['id','doctor_code','professional_title','english_full_name','myanmar_full_name','primary_hospital_id']), default => null };
+        $query = match ($resource) {
+            'hospitals' => DB::table('hospitals as h')->join('directory_publications as dp', function ($join): void { $join->on('dp.entity_id', '=', 'h.id')->where('dp.entity_type', 'hospital')->where('dp.status', 'published'); })->join('tenants as t', function ($join): void { $join->on('t.id', '=', 'h.tenant_id')->where('t.is_active', true); })->select(['h.id', 'h.name', 'h.code', 'h.organization_id', 'dp.verified_at', 'dp.published_at']),
+            'doctors' => DB::table('practitioners')->where('status','active')->select(['id','doctor_code','professional_title','english_full_name','myanmar_full_name','primary_hospital_id']),
+            default => null,
+        };
         if ($resource === 'hospitals' && $slug !== null) $query->where('code', $slug);
         if($query===null)return response()->json(['success'=>true,'message'=>"Published {$resource} only; no private or unverified directory data is exposed.",'data'=>[]]);
         $rows=$query->paginate(min(max($request->integer('per_page',25),1),100)); return response()->json(['success'=>true,'message'=>"Published {$resource} retrieved",'data'=>$rows->items(),'meta'=>['pagination'=>['page'=>$rows->currentPage(),'per_page'=>$rows->perPage(),'total'=>$rows->total(),'last_page'=>$rows->lastPage()]]]);
