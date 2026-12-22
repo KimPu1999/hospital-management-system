@@ -35,11 +35,11 @@ class MedicoreApiClient {
       }
       return decoded;
     } on TimeoutException {
-      throw const ApiException('MEDICORE API did not respond. Check the API URL and network connection.', 0, code: 'NETWORK_UNAVAILABLE');
+      throw ApiException('MEDICORE API did not respond at $baseUrl. Check that Laravel is running and the device can reach this URL.', 0, code: 'NETWORK_UNAVAILABLE');
     } on http.ClientException {
-      throw const ApiException('MEDICORE API is unreachable. Check API_BASE_URL and ensure the Laravel API is running.', 0, code: 'NETWORK_UNAVAILABLE');
+      throw ApiException('MEDICORE API is unreachable at $baseUrl. Check API_BASE_URL and ensure Laravel is running.', 0, code: 'NETWORK_UNAVAILABLE');
     } on SocketException {
-      throw const ApiException('MEDICORE API is unreachable. Check API_BASE_URL and ensure the Laravel API is running.', 0, code: 'NETWORK_UNAVAILABLE');
+      throw ApiException('MEDICORE API is unreachable at $baseUrl. Check API_BASE_URL and ensure Laravel is running.', 0, code: 'NETWORK_UNAVAILABLE');
     } on FormatException {
       throw const ApiException('The MEDICORE API returned an invalid response.', 502, code: 'INVALID_SERVER_RESPONSE');
     } finally {
