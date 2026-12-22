@@ -24,6 +24,10 @@ if [[ "$EXTERNAL_NEXT_PUBLIC_API_URL_SET" == x && "$EXTERNAL_NEXT_PUBLIC_API_URL
   exit 1
 fi
 export NEXT_PUBLIC_API_URL="$EXPECTED_API_URL"
+if [[ -z "${REVERB_APP_KEY:-}" || -z "${REVERB_APP_SECRET:-}" ]]; then
+  echo "ERROR: REVERB_APP_KEY and REVERB_APP_SECRET must be configured for local realtime. Run make setup or set them in .env." >&2
+  exit 1
+fi
 STARTED_SERVICES=()
 cleanup_partial_start(){
   local name
