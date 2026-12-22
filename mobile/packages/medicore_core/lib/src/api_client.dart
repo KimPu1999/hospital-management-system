@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -6,7 +7,7 @@ import 'package:http/http.dart' as http;
 import 'models.dart';
 
 class MedicoreApiClient {
-  MedicoreApiClient({required this.storage, required this.tokenKey, String? baseUrl}) : baseUrl = (baseUrl ?? const String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:8000/api/v1')).replaceFirst(RegExp(r'/+$'), '');
+  MedicoreApiClient({required this.storage, required this.tokenKey, String? baseUrl}) : baseUrl = (baseUrl ?? _defaultBaseUrl()).replaceFirst(RegExp(r'/+$'), '');
   final FlutterSecureStorage storage;
   final String tokenKey;
   final String baseUrl;
@@ -24,13 +25,26 @@ class MedicoreApiClient {
     if (idempotencyKey != null) headers['Idempotency-Key'] = idempotencyKey;
     final request = http.Request(method, Uri.parse('$baseUrl${path.startsWith('/') ? path : '/$path}'))..headers.addAll(headers);
     if (body != null) request.body = jsonEncode(body);
-    final response = await http.Client().send(request).timeout(const Duration(seconds: 15));
-    final text = await response.stream.bytesToString();
-    final decoded = text.isEmpty ? <String, dynamic>{} : jsonDecode(text) as Map<String, dynamic>;
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ApiException(decoded['message']?.toString() ?? 'Request failed (${response.statusCode})', response.statusCode, code: decoded['code']?.toString());
+    final client = http.Client();
+    try {
+      final response = await client.send(request).timeout(const Duration(seconds: 15));
+      final text = await response.stream.bytesToString();
+      final decoded = text.isEmpty ? <String, dynamic>{} : jsonDecode(text) as Map<String, dynamic>;
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ApiException(decoded['message']?.toString() ?? 'Request failed (${response.statusCode})', response.statusCode, code: decoded['code']?.toString());
+      }
+      return decoded;
+    } on TimeoutException {
+      throw const ApiException('MEDICORE API did not respond. Check the API URL and network connection.', 0, code: 'NETWORK_UNAVAILABLE');
+    } on http.ClientException {
+      throw const ApiException('MEDICORE API is unreachable. Check API_BASE_URL and ensure the Laravel API is running.', 0, code: 'NETWORK_UNAVAILABLE');
+    } on SocketException {
+      throw const ApiException('MEDICORE API is unreachable. Check API_BASE_URL and ensure the Laravel API is running.', 0, code: 'NETWORK_UNAVAILABLE');
+    } on FormatException {
+      throw const ApiException('The MEDICORE API returned an invalid response.', 502, code: 'INVALID_SERVER_RESPONSE');
+    } finally {
+      client.close();
     }
-    return decoded;
   }
 
   Future<Map<String, dynamic>> login(String email, String password) async { final reference = await installationReference(); return request('/mobile/auth/login', method: 'POST', body: {'email': email, 'password': password, 'device_reference': reference, 'platform': Platform.isIOS ? 'ios' : 'android', 'device_name': 'MEDICORE Patient'}); }
@@ -50,4 +64,10 @@ class MedicoreApiClient {
   Future<String> installationReference() async { var value = await storage.read(key: 'medicore_installation_reference'); if (value == null || value.isEmpty) { final random = Random.secure(); value = List<String>.generate(24, (_) => random.nextInt(16).toRadixString(16)).join(); await storage.write(key: 'medicore_installation_reference', value: value); } return value; }
   Future<void> setContext({required String tenantId, String? hospitalId, String? branchId}) async { await storage.write(key: 'medicore_tenant_id', value: tenantId); if (hospitalId == null) { await storage.delete(key: 'medicore_hospital_id'); } else { await storage.write(key: 'medicore_hospital_id', value: hospitalId); } if (branchId == null) { await storage.delete(key: 'medicore_branch_id'); } else { await storage.write(key: 'medicore_branch_id', value: branchId); } }
   Future<void> logout() async { try { await request('/mobile/auth/logout', method: 'POST'); } finally { await storage.delete(key: tokenKey); await storage.delete(key: 'medicore_tenant_id'); await storage.delete(key: 'medicore_hospital_id'); await storage.delete(key: 'medicore_branch_id'); } }
+
+  static String _defaultBaseUrl() {
+    const configured = String.fromEnvironment('API_BASE_URL');
+    if (configured.isNotEmpty) return configured;
+    return Platform.isIOS ? 'http://localhost:8000/api/v1' : 'http://10.0.2.2:8000/api/v1';
+  }
 }

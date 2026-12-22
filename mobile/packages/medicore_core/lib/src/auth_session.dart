@@ -35,5 +35,23 @@ class AuthSession extends ChangeNotifier {
 
   Future<void> logout() async { try { await client.logout(); } finally { user = null; notifyListeners(); } }
 
-  void _setFailure(Object exception) { error = exception.toString(); errorCode = exception is ApiException ? exception.code : null; switch (errorCode) { case 'MFA_REQUIRED': state = MobileAuthState.mfaRequired; break; case 'SESSION_REVOKED': state = MobileAuthState.sessionRevoked; break; case 'SESSION_EXPIRED': state = MobileAuthState.sessionExpired; break; case 'ACCOUNT_SUSPENDED': state = MobileAuthState.accountSuspended; break; case 'VERIFICATION_REQUIRED': state = MobileAuthState.contactVerificationRequired; break; default: state = exception is ApiException && exception.statusCode == 0 ? MobileAuthState.networkUnavailable : MobileAuthState.unauthenticated; } }
+  void _setFailure(Object exception) {
+    errorCode = exception is ApiException ? exception.code : null;
+    error = switch (errorCode) {
+      'INVALID_CREDENTIALS' => 'This app requires an active patient portal account with a verified patient link. Staff or platform accounts cannot sign in here.',
+      'MFA_REQUIRED' => 'Additional verification is required before this mobile session can be created.',
+      'VERIFICATION_REQUIRED' => 'Complete email/contact verification before signing in.',
+      'NETWORK_UNAVAILABLE' => exception.toString(),
+      _ => exception.toString(),
+    };
+    switch (errorCode) {
+      case 'MFA_REQUIRED': state = MobileAuthState.mfaRequired; break;
+      case 'SESSION_REVOKED': state = MobileAuthState.sessionRevoked; break;
+      case 'SESSION_EXPIRED': state = MobileAuthState.sessionExpired; break;
+      case 'ACCOUNT_SUSPENDED': state = MobileAuthState.accountSuspended; break;
+      case 'VERIFICATION_REQUIRED': state = MobileAuthState.contactVerificationRequired; break;
+      case 'NETWORK_UNAVAILABLE': state = MobileAuthState.networkUnavailable; break;
+      default: state = MobileAuthState.unauthenticated;
+    }
+  }
 }

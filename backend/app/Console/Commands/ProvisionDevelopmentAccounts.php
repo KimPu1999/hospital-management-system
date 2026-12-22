@@ -75,6 +75,21 @@ class ProvisionDevelopmentAccounts extends Command
                             $patient->forceFill(['id' => (string) Str::uuid(), 'tenant_id' => $tenantId, 'canonical_mrn' => 'DEV-'.$user->id, 'status' => 'active', 'preferred_language' => 'en']);
                             $patient->save();
                         }
+                        $portalAccount = DB::table('patient_portal_accounts')->where('user_id', $user->id)->first();
+                        $portalAccountId = (string) ($portalAccount?->id ?? Str::uuid());
+                        DB::table('patient_portal_accounts')->updateOrInsert(['user_id' => $user->id], [
+                            'id' => $portalAccountId,
+                            'tenant_id' => $tenantId,
+                            'status' => 'active',
+                            'preferred_locale' => $portalAccount?->preferred_locale ?? 'en',
+                            'theme' => $portalAccount?->theme ?? 'system',
+                            'updated_at' => now(),
+                            'created_at' => $portalAccount?->created_at ?? now(),
+                        ]);
+                        DB::table('patient_account_links')->updateOrInsert(
+                            ['portal_account_id' => $portalAccountId, 'patient_id' => $patient->id],
+                            ['id' => (string) (DB::table('patient_account_links')->where('portal_account_id', $portalAccountId)->where('patient_id', $patient->id)->value('id') ?? Str::uuid()), 'tenant_id' => $tenantId, 'verification_status' => 'verified', 'is_active' => true, 'verified_at' => now(), 'created_at' => now()]
+                        );
                         DB::table('patient_portal_links')->updateOrInsert(['tenant_id' => $tenantId, 'patient_id' => $patient->id, 'user_id' => $user->id], ['status' => 'verified', 'verified_at' => now()]);
                     }
                 }
