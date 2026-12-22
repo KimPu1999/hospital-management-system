@@ -180,12 +180,16 @@ class PatientPortalController
                 && Hash::check($data['password'], $user->password)
                 && DB::table('patient_portal_accounts as a')->join('patient_account_links as l', 'l.portal_account_id', '=', 'a.id')->where('a.user_id', $user->id)->where('a.status', 'active')->whereColumn('a.tenant_id', 'l.tenant_id')->where('l.verification_status', 'verified')->where('l.is_active', true)->exists();
             if (! $linked) return response()->json(['success' => false, 'message' => 'Unable to authenticate with the supplied credentials.', 'code' => 'INVALID_CREDENTIALS'], 401);
+            $mfa = $this->mfaData((string) $user->id);
+            if ($mfa['enabled'] || $mfa['required']) return response()->json(['success' => false, 'message' => 'Additional verification is required before this patient session can be created.', 'code' => 'MFA_REQUIRED', 'data' => ['mfa' => $mfa]], 409);
             $request->session()->regenerate();
             Auth::guard('web')->login($user);
-            return response()->json(['success' => true, 'message' => 'Login successful', 'data' => ['user' => $user]]);
+            $this->recordSession($request, $user);
+            return response()->json(['success' => true, 'message' => 'Login successful', 'data' => ['user' => $user, 'mfa' => $mfa]]);
         }
         if ($action === 'logout') {
             if (! Auth::guard('web')->check()) return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
+            DB::table('sessions')->where('session_hash', hash('sha256', $request->session()->getId()))->whereNull('revoked_at')->update(['revoked_at' => now()]);
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
@@ -204,8 +208,11 @@ class PatientPortalController
             if (! $reset || ! Hash::check($data['token'], $reset->token_hash)) return response()->json(['success' => false, 'message' => 'The password reset request is invalid or expired.', 'code' => 'RESET_TOKEN_INVALID'], 422);
             $user = User::where('email', strtolower(trim($data['email'])))->where('status', 'active')->first();
             if (! $user) return response()->json(['success' => false, 'message' => 'The password reset request is invalid or expired.', 'code' => 'RESET_TOKEN_INVALID'], 422);
-            $user->forceFill(['password' => Hash::make($data['password'])])->save();
-            DB::table('password_reset_tokens')->where('email', $user->email)->update(['used_at' => now()]);
+            DB::transaction(function () use ($user, $data): void {
+                $user->forceFill(['password' => Hash::make($data['password'])])->save();
+                DB::table('password_reset_tokens')->where('email', $user->email)->update(['used_at' => now()]);
+                DB::table('sessions')->where('user_id', $user->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+            });
             return response()->json(['success' => true, 'message' => 'Password reset completed.']);
         }
         return response()->json(['success'=>false,'message'=>"Patient {$action} requires the configured patient identity and authentication service. No credential, session, or account state was changed.",'code'=>'PATIENT_AUTH_SERVICE_NOT_CONFIGURED','request_id'=>$request->header('X-Request-ID')],503);
@@ -224,5 +231,7 @@ class PatientPortalController
     }
 
     private function patientContext(Request $request): array { $query=DB::table('patient_portal_accounts as a')->join('patient_account_links as l','l.portal_account_id','=','a.id')->where('a.user_id',$request->user()->getAuthIdentifier())->where('a.status','active')->whereColumn('a.tenant_id','l.tenant_id')->where('l.verification_status','verified')->where('l.is_active',true); $tenant=$request->attributes->get('tenant_id') ?: $request->header('X-Tenant-ID'); if($tenant)$query->where('l.tenant_id',$tenant);$links=$query->get(['l.tenant_id','l.patient_id']);return [(string)($links->first()->tenant_id??''),$links->pluck('patient_id')->map(fn($id)=>(string)$id)->all()]; }
+    private function mfaData(string $userId): array { $settings = DB::table('user_mfa_settings')->where('user_id', $userId)->first(['confirmed_at', 'disabled_at', 'enforcement_required']); return ['enabled' => (bool) ($settings?->confirmed_at && ! $settings?->disabled_at), 'required' => (bool) ($settings?->enforcement_required ?? false)]; }
+    private function recordSession(Request $request, User $user): void { try { DB::table('sessions')->insert(['id' => (string) Str::uuid(), 'user_id' => $user->id, 'session_hash' => hash('sha256', $request->session()->getId()), 'ip_address' => $request->ip(), 'user_agent' => substr((string) $request->userAgent(), 0, 500), 'last_active_at' => now(), 'expires_at' => now()->addMinutes((int) config('session.lifetime', 120)), 'created_at' => now()]); } catch (\Throwable) {} }
     private function error(string $message,string $code,int $status,Request $request): JsonResponse { return response()->json(['success'=>false,'message'=>$message,'code'=>$code,'meta'=>['request_id'=>$request->header('X-Request-ID')]],$status); }
 }

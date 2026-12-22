@@ -36,4 +36,27 @@ jobs:
           for app in frontend platform-admin patient-portal; do
             (cd "$app" && npm ci && npm run typecheck && npm run build)
           done
+  security:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '8.3', extensions: mbstring,pdo_pgsql, coverage: none}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Install locked dependencies
+        run: |
+          cd backend && composer install --no-interaction --prefer-dist --no-progress
+          cd ../frontend && npm ci --ignore-scripts
+          cd ../platform-admin && npm ci --ignore-scripts
+          cd ../patient-portal && npm ci --ignore-scripts
+      - name: Audit Composer dependencies
+        run: cd backend && composer audit --locked --no-interaction --no-dev
+      - name: Audit web dependencies
+        run: |
+          for app in frontend platform-admin patient-portal; do
+            (cd "$app" && npm audit --omit=dev --audit-level=high)
+          done
 

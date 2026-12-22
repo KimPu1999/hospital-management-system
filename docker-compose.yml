@@ -3,9 +3,9 @@ services:
     image: postgres:16-alpine
     ports: ["127.0.0.1:5433:5432"]
     environment:
-      POSTGRES_DB: medicore_hms
-      POSTGRES_USER: medicore
-      POSTGRES_PASSWORD: medicore
+      POSTGRES_DB: ${DB_DATABASE:?Set DB_DATABASE in the local .env file}
+      POSTGRES_USER: ${DB_USERNAME:?Set DB_USERNAME in the local .env file}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the local .env file}
     volumes: ["postgres_data:/var/lib/postgresql/data"]
     healthcheck: {test: [CMD-SHELL, "pg_isready -U medicore -d medicore_hms"], interval: 5s, timeout: 5s, retries: 10}
   redis:
@@ -16,7 +16,9 @@ services:
     image: minio/minio:latest
     command: server /data --console-address ":9001"
     ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
-    environment: {MINIO_ROOT_USER: medicore, MINIO_ROOT_PASSWORD: medicore-secret}
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in the local .env file}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in the local .env file}
     volumes: ["minio_data:/data"]
   mailpit:
     image: axllent/mailpit:latest

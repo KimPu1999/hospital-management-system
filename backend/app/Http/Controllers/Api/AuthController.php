@@ -22,8 +22,15 @@ class AuthController
         $user = User::where('email', $data['email'])->first();
         $valid = $user && $user->is_active && ! in_array($user->status ?? 'active', ['suspended', 'locked', 'deactivated'], true) && Hash::check($data['password'], $user->password);
         if (! $valid) { RateLimiter::hit($key, 60); $this->securityEvent($request, 'login.failure', $user?->id, 'failure'); return response()->json(['success' => false, 'message' => 'Unable to authenticate with the supplied credentials.', 'code' => 'INVALID_CREDENTIALS'], 401); }
+        $mfa = $this->mfaData($user->id);
+        if ($mfa['enabled'] || $mfa['required']) {
+            // Do not create a fully authenticated browser session until the
+            // approved MFA challenge workflow is available and completed.
+            $this->securityEvent($request, 'login.mfa_required', $user->id, 'pending');
+            return response()->json(['success' => false, 'message' => 'Additional verification is required before this session can be created.', 'code' => 'MFA_REQUIRED', 'data' => ['mfa' => $mfa]], 409);
+        }
         RateLimiter::clear($key); $request->session()->regenerate(); Auth::guard('web')->login($user); $user->forceFill(['last_login_at' => now()])->save(); $this->recordSession($request, $user); $this->securityEvent($request, 'login.success', $user->id, 'success');
-        return response()->json(['success' => true, 'message' => 'Login successful', 'data' => ['user' => $user, 'mfa' => $this->mfaData($user->id)]]);
+        return response()->json(['success' => true, 'message' => 'Login successful', 'data' => ['user' => $user, 'mfa' => $mfa]]);
     }
 
     public function logout(Request $request): JsonResponse
@@ -54,7 +61,12 @@ class AuthController
     {
         $data = $request->validate(['current_password' => 'required|string', 'password' => 'required|string|min:12|max:128|confirmed']); $user = $request->user();
         if (! Hash::check($data['current_password'], $user->password)) return response()->json(['success' => false, 'message' => 'The current password is incorrect.', 'code' => 'CURRENT_PASSWORD_INVALID'], 422);
-        $user->forceFill(['password' => Hash::make($data['password'])])->save(); $this->securityEvent($request, 'password.changed', $user->getAuthIdentifier(), 'success');
+        $user->forceFill(['password' => Hash::make($data['password'])])->save();
+        $currentHash = hash('sha256', $request->session()->getId());
+        DB::table('sessions')->where('user_id', $user->id)->whereNull('revoked_at')->where('session_hash', '<>', $currentHash)->update(['revoked_at' => now()]);
+        $request->session()->regenerate();
+        DB::table('sessions')->where('session_hash', $currentHash)->update(['session_hash' => hash('sha256', $request->session()->getId()), 'last_active_at' => now(), 'expires_at' => now()->addMinutes((int) config('session.lifetime', 120))]);
+        $this->securityEvent($request, 'password.changed', $user->getAuthIdentifier(), 'success');
         return response()->json(['success' => true, 'message' => 'Password changed successfully.']);
     }
 

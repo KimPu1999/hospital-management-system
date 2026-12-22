@@ -25,7 +25,11 @@ class StoredFileController
         if ($tenantId === null) return $this->contextRequired($request);
         $data = $request->validate(['file' => ['required', 'file', 'max:'.(int) env('STORAGE_MAX_UPLOAD_KB', 51200)], 'category' => ['required', 'string', 'max:60'], 'classification' => ['sometimes', 'string', 'in:restricted,confidential,internal'], 'hospital_id' => ['nullable', 'uuid'], 'branch_id' => ['nullable', 'uuid'], 'resource_type' => ['nullable', 'string', 'max:80'], 'resource_id' => ['nullable', 'uuid']]);
         if (! empty($data['hospital_id']) && ! Hospital::where('tenant_id', $tenantId)->whereKey($data['hospital_id'])->exists()) return response()->json(['success' => false, 'message' => 'Hospital is outside the authorized tenant.', 'code' => 'RESOURCE_CONTEXT_FORBIDDEN'], 403);
-        if (! empty($data['branch_id']) && ! Branch::where('tenant_id', $tenantId)->whereKey($data['branch_id'])->exists()) return response()->json(['success' => false, 'message' => 'Branch is outside the authorized tenant.', 'code' => 'RESOURCE_CONTEXT_FORBIDDEN'], 403);
+        if (! empty($data['branch_id'])) {
+            $branch = Branch::where('tenant_id', $tenantId)->whereKey($data['branch_id'])->first(['id', 'hospital_id']);
+            if (! $branch) return response()->json(['success' => false, 'message' => 'Branch is outside the authorized tenant.', 'code' => 'RESOURCE_CONTEXT_FORBIDDEN'], 403);
+            if (! empty($data['hospital_id']) && (string) $branch->hospital_id !== (string) $data['hospital_id']) return response()->json(['success' => false, 'message' => 'Branch is outside the authorized hospital.', 'code' => 'RESOURCE_CONTEXT_FORBIDDEN'], 403);
+        }
         $file = $request->file('file');
         $mime = (string) $file->getMimeType();
         if (! in_array($mime, self::ALLOWED_MIMES, true)) return response()->json(['success' => false, 'message' => 'File content type is not permitted.', 'code' => 'FILE_TYPE_NOT_ALLOWED'], 422);
@@ -49,29 +53,68 @@ class StoredFileController
 
     public function download(Request $request, string $id)
     {
-        $stored = $this->authorized($request, $id);
+        $stored = $this->authorized($request, $id, 'download');
         if ($stored instanceof JsonResponse) return $stored;
         if ($stored->scan_status !== 'clean' || $stored->storage_status !== 'available') return response()->json(['success' => false, 'message' => 'File is not available until security scanning is complete.', 'code' => 'FILE_NOT_AVAILABLE'], 409);
         $this->audit($request, $stored, 'download', true);
-        return Storage::disk($stored->disk)->download($stored->object_key, $stored->display_filename, ['Content-Type' => $stored->mime_type]);
+        $response = Storage::disk($stored->disk)->download($stored->object_key, $stored->display_filename, ['Content-Type' => $stored->mime_type]);
+        $response->headers->set('Cache-Control', 'private, no-store, max-age=0');
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+        return $response;
     }
 
     public function preview(Request $request, string $id)
     {
-        $stored = $this->authorized($request, $id);
+        $stored = $this->authorized($request, $id, 'preview');
         if ($stored instanceof JsonResponse) return $stored;
         if ($stored->scan_status !== 'clean' || $stored->storage_status !== 'available') return response()->json(['success' => false, 'message' => 'File is not available until security scanning is complete.', 'code' => 'FILE_NOT_AVAILABLE'], 409);
         $this->audit($request, $stored, 'preview', true);
-        return Storage::disk($stored->disk)->response($stored->object_key, $stored->display_filename, ['Content-Type' => $stored->mime_type, 'Content-Disposition' => 'inline; filename="'.addslashes($stored->display_filename).'"']);
+        $response = Storage::disk($stored->disk)->response($stored->object_key, $stored->display_filename, ['Content-Type' => $stored->mime_type, 'Content-Disposition' => 'inline; filename="'.addslashes($stored->display_filename).'"']);
+        $response->headers->set('Cache-Control', 'private, no-store, max-age=0');
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+        return $response;
     }
 
-    private function authorized(Request $request, string $id): StoredFile|JsonResponse
+    private function authorized(Request $request, string $id, string $action): StoredFile|JsonResponse
     {
         $tenantId = $this->tenantContext->id($request);
         if ($tenantId === null) return $this->contextRequired($request);
         $stored = StoredFile::query()->where('tenant_id', $tenantId)->find($id);
         if (! $stored) return response()->json(['success' => false, 'message' => 'File not found.', 'code' => 'FILE_NOT_FOUND'], 404);
+        $hospitalId = $request->attributes->get('hospital_id');
+        $branchId = $request->attributes->get('branch_id');
+        if (($stored->hospital_id && (string) $stored->hospital_id !== (string) $hospitalId) || ($stored->branch_id && (string) $stored->branch_id !== (string) $branchId) || ! $this->canAccess($request, $stored)) {
+            $this->audit($request, $stored, $action, false);
+            return response()->json(['success' => false, 'message' => 'File access is not authorized for this context.', 'code' => 'FILE_ACCESS_FORBIDDEN'], 403);
+        }
         return $stored;
+    }
+
+    private function canAccess(Request $request, StoredFile $stored): bool
+    {
+        $user = $request->user();
+        if (! $user || ! $user->is_active || in_array($user->status ?? 'active', ['suspended', 'locked', 'deactivated'], true)) return false;
+        if ((string) $stored->uploaded_by === (string) $user->getAuthIdentifier()) return true;
+        $hospitalId = $request->attributes->get('hospital_id');
+        $branchId = $request->attributes->get('branch_id');
+        return DB::table('user_role_assignments as a')
+            ->join('roles as r', 'r.id', '=', 'a.role_id')
+            ->leftJoin('role_permissions as rp', 'rp.role_id', '=', 'r.id')
+            ->leftJoin('permissions as p', 'p.id', '=', 'rp.permission_id')
+            ->where('a.user_id', $user->getAuthIdentifier())
+            ->where(function ($query) use ($stored): void { $query->whereNull('a.tenant_id')->orWhere('a.tenant_id', $stored->tenant_id); })
+            ->where(function ($query) use ($stored, $hospitalId): void {
+                if ($stored->hospital_id) $query->whereNull('a.hospital_id')->orWhere('a.hospital_id', $stored->hospital_id);
+                else $query->whereNull('a.hospital_id');
+                if ($hospitalId && $stored->hospital_id && (string) $stored->hospital_id !== (string) $hospitalId) $query->whereRaw('1 = 0');
+            })
+            ->where(function ($query) use ($stored, $branchId): void {
+                if ($stored->branch_id) $query->whereNull('a.branch_id')->orWhere('a.branch_id', $stored->branch_id);
+                else $query->whereNull('a.branch_id');
+                if ($branchId && $stored->branch_id && (string) $stored->branch_id !== (string) $branchId) $query->whereRaw('1 = 0');
+            })
+            ->where(function ($query): void { $query->whereIn('r.name', ['platform_administrator', 'organization_administrator', 'hospital_administrator', 'branch_administrator', 'auditor'])->orWhereIn('p.name', ['files.read', 'documents.read', 'medical_documents.read']); })
+            ->exists();
     }
 
     private function audit(Request $request, StoredFile $stored, string $action, bool $authorized): void
