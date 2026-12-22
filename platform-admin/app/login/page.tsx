@@ -1,6 +1,6 @@
 'use client';
 
-import {FormEvent, useState} from 'react';
+import {FormEvent, useEffect, useState} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {api, ApiError} from '../../lib/api';
@@ -12,6 +12,13 @@ export default function PlatformLogin() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [authorizationMessage, setAuthorizationMessage] = useState('');
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('reason') === 'platform_authorization_required') {
+      setAuthorizationMessage('The previous session is not a platform administrator session. Sign in with the configured platform administrator account.');
+    }
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -31,6 +38,7 @@ export default function PlatformLogin() {
       <p className="admin-eyebrow">PLATFORM ADMINISTRATION</p>
       <h1 id="platform-login-title">Sign in to the control plane</h1>
       <p className="muted">Platform administrator access is restricted to authenticated, authorized accounts.</p>
+      {authorizationMessage && <div className="admin-login-error" role="status">{authorizationMessage}</div>}
       {error && <div className="admin-login-error" role="alert">{error}</div>}
       <form onSubmit={submit}>
         <label>Email address<input type="email" autoComplete="username" value={email} onChange={event => setEmail(event.target.value)} required /></label>

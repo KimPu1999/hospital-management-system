@@ -31,7 +31,21 @@ export default function PlatformShell({children}:{children:React.ReactNode}) {
   const [collapsed, setCollapsed] = useState(false); const [mobileOpen, setMobileOpen] = useState(false); const [searchOpen, setSearchOpen] = useState(false); const [query, setQuery] = useState(''); const [searching, setSearching] = useState(false); const [searchResults, setSearchResults] = useState<Array<Record<string,unknown>>>([]);
   const [profileOpen, setProfileOpen] = useState(false); const [notificationsOpen, setNotificationsOpen] = useState(false); const [workspaceOpen, setWorkspaceOpen] = useState(false); const [locale, setLocale] = useState<'en'|'my'>('en'); const [theme, setTheme] = useState<'system'|'light'|'dark'>('system'); const [loggingOut, setLoggingOut] = useState(false);
 
-  useEffect(() => { if (isPublicAuthPage) { setChecking(false); return; } let active = true; api<AuthData>('/auth/me').then(result => {if (active) setAuth(result.data)}).catch(error => {if (active && error instanceof ApiError && [401,403].includes(error.status)) router.replace('/login')}).finally(() => {if (active) setChecking(false)}); return () => {active = false}; }, [isPublicAuthPage, pathname, router]);
+  useEffect(() => {
+    if (isPublicAuthPage) { setChecking(false); return; }
+    let active = true;
+    api<AuthData>('/auth/me').then(result => {
+      const authenticated = result.data;
+      if (!authenticated?.roles?.includes('platform_administrator')) {
+        router.replace('/login?reason=platform_authorization_required');
+        return;
+      }
+      if (active) setAuth(authenticated);
+    }).catch(error => {
+      if (active && error instanceof ApiError && [401,403].includes(error.status)) router.replace('/login');
+    }).finally(() => { if (active) setChecking(false); });
+    return () => { active = false; };
+  }, [isPublicAuthPage, pathname, router]);
   useEffect(() => { const saved = localStorage.getItem('medicore-platform-sidebar'); if (saved) setCollapsed(saved === 'collapsed'); const savedLocale = localStorage.getItem('medicore-platform-locale'); if (savedLocale === 'en' || savedLocale === 'my') setLocale(savedLocale); const savedTheme = localStorage.getItem('medicore-platform-theme'); if (savedTheme === 'system' || savedTheme === 'light' || savedTheme === 'dark') setTheme(savedTheme); }, []);
   useEffect(() => { document.documentElement.lang = locale; document.documentElement.dataset.theme = theme; localStorage.setItem('medicore-platform-locale', locale); localStorage.setItem('medicore-platform-theme', theme); }, [locale, theme]);
   useEffect(() => { const key = (event: globalThis.KeyboardEvent) => {if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {event.preventDefault(); setSearchOpen(true)}}; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, []);
