@@ -30,8 +30,8 @@ reverb:; @bash scripts/individual.sh reverb start
 minio:; @bash scripts/minio.sh status
 queue:; @bash scripts/individual.sh queue start
 scheduler:; @bash scripts/individual.sh scheduler start
-migrate-status:; @bash scripts/artisan-command.sh migrate:status
-migrate:; @bash scripts/artisan-command.sh migrate
+migrate-status:; @bash scripts/sql-migrate.sh --status
+migrate:; @bash scripts/sql-migrate.sh
 seed:; @bash scripts/artisan-command.sh db:seed
 backup:; @bash scripts/backup.sh
 restore:; @bash scripts/restore.sh

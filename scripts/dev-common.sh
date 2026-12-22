@@ -41,7 +41,7 @@ pid_matches_service(){
   fi
   command="$(process_command "$pid")"; cwd="$(process_cwd "$pid")"; executable="$(process_executable "$pid")"; expected="$(service_cwd "$name")"; port="$(service_port "$name")"
   case "$name" in
-    api) { [[ -n "$command" ]] && [[ "$command" == *"php -S 127.0.0.1:${API_PORT}"* && "$cwd" == "$ROOT_DIR/backend/public" && "$(port_owner "$port")" == "$pid" ]]; } || { [[ -n "$command" && "$command" == *"resources/server.php"* && "$cwd" == "$ROOT_DIR/backend/public" && "$(port_owner "$port")" == "$pid" ]]; } || { [[ -z "$command" && "$executable" == */php* && "$cwd" == "$ROOT_DIR/backend/public" && "$(port_owner "$port")" == "$pid" ]]; } ;;
+    api) { [[ -n "$command" ]] && [[ "$command" == *"php -S 127.0.0.1:${API_PORT}"* && ( "$cwd" == "$ROOT_DIR" || "$cwd" == "$ROOT_DIR/backend/public" ) && "$(port_owner "$port")" == "$pid" ]]; } || { [[ -n "$command" && "$command" == *"resources/server.php"* && ( "$cwd" == "$ROOT_DIR" || "$cwd" == "$ROOT_DIR/backend/public" ) && "$(port_owner "$port")" == "$pid" ]]; } || { [[ -n "$command" && "$command" == *"artisan serve"* && "$cwd" == "$ROOT_DIR" && -n "$(port_owner "$port")" ]]; } || { [[ -z "$command" && "$executable" == */php* && ( "$cwd" == "$ROOT_DIR" || "$cwd" == "$ROOT_DIR/backend/public" ) && "$(port_owner "$port")" == "$pid" ]]; } ;;
     hospital) { [[ -n "$command" ]] && [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* || "$command" == *"npm run start"* || "$command" == *"next start"* || "$command" == *"next-server"* ]] && [[ "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */node* && "$cwd" == "$expected" && "$(port_owner "$port")" == "$pid" ]]; } ;;
     platform) { [[ -n "$command" ]] && [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* || "$command" == *"npm run start"* || "$command" == *"next start"* || "$command" == *"next-server"* ]] && [[ "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */node* && "$cwd" == "$expected" && "$(port_owner "$port")" == "$pid" ]]; } ;;
     patient) { [[ -n "$command" ]] && [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* || "$command" == *"npm run start"* || "$command" == *"next start"* || "$command" == *"next-server"* ]] && [[ "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */node* && "$cwd" == "$expected" && "$(port_owner "$port")" == "$pid" ]]; } ;;
@@ -57,7 +57,7 @@ pid_matches_any_medicore_service(){
   [[ "$pid" =~ ^[0-9]+$ ]] || return 1
   command="$(process_command "$pid")"; cwd="$(process_cwd "$pid")"; executable="$(process_executable "$pid")"; socket="$(process_listening_socket "$pid")"; expected="$(service_cwd "$name")"
   case "$name" in
-    api) { [[ "$command" == *"php -S 127.0.0.1:"* && "$cwd" == "$ROOT_DIR/backend/public" && -n "$socket" ]]; } || { [[ "$command" == *"resources/server.php"* && "$cwd" == "$ROOT_DIR/backend/public" && -n "$socket" ]]; } || { [[ -z "$command" && "$executable" == */php* && "$cwd" == "$ROOT_DIR/backend/public" && -n "$socket" ]]; } ;;
+    api) { [[ "$command" == *"php -S 127.0.0.1:"* && ( "$cwd" == "$ROOT_DIR" || "$cwd" == "$ROOT_DIR/backend/public" ) && -n "$socket" ]]; } || { [[ "$command" == *"resources/server.php"* && ( "$cwd" == "$ROOT_DIR" || "$cwd" == "$ROOT_DIR/backend/public" ) && -n "$socket" ]]; } || { [[ "$command" == *"artisan serve"* && "$cwd" == "$ROOT_DIR" && -n "$socket" ]]; } || { [[ -z "$command" && "$executable" == */php* && ( "$cwd" == "$ROOT_DIR" || "$cwd" == "$ROOT_DIR/backend/public" ) && -n "$socket" ]]; } ;;
     hospital|platform|patient) { [[ "$command" == *"npm run dev"* || "$command" == *"next dev"* || "$command" == *"npm run start"* || "$command" == *"next start"* ]] && [[ "$cwd" == "$expected" ]]; } || { [[ -z "$command" && "$executable" == */node* && "$cwd" == "$expected" && -n "$socket" ]]; } ;;
     queue) [[ "$command" == *"artisan queue:work"* && "$cwd" == "$expected" ]] ;;
     reverb) [[ "$command" == *"artisan reverb:start"* && "$cwd" == "$expected" ]] ;;
@@ -157,7 +157,12 @@ start_managed(){
   fi
   if adopt_port_process "$name" "$(service_port "$name")"; then MEDICORE_START_RESULT='reused'; return 0; fi
   rm -f "$pf"
-  (cd "$cwd" && nohup "$@" </dev/null >>"$logfile" 2>&1 & echo $! >"$pf")
+  (
+    cd "$cwd" || exit 1
+    nohup "$@" </dev/null >>"$logfile" 2>&1 &
+    child_pid=$!
+    echo "$child_pid" >"$pf"
+  )
   # Next.js may need a full compile before it opens its listener on a clean
   # workspace. Keep the PID and port ownership check bounded but long enough
   # for that first compilation to finish.

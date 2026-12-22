@@ -37,6 +37,11 @@ class MedicoreApiClient {
   Future<Map<String, dynamic>> register(String name, String email, String password) => request('/mobile/auth/register', method: 'POST', body: {'name': name, 'email': email, 'password': password, 'password_confirmation': password, 'terms_accepted': true, 'privacy_acknowledged': true});
   Future<Map<String, dynamic>> me() => request('/mobile/auth/me');
   Future<Map<String, dynamic>> contexts() => request('/patient/contexts');
+  Future<Map<String, dynamic>> hospitalContexts() => request('/patient/hospital-contexts');
+  Future<Map<String, dynamic>> profileSummary() => request('/patient/profile/summary');
+  Future<Map<String, dynamic>> digitalId() => request('/patient/digital-id');
+  Future<Map<String, dynamic>> dashboardPreferences() => request('/patient/dashboard/preferences');
+  Future<Map<String, dynamic>> updateDashboardPreferences(Map<String, dynamic> preferences) => request('/patient/dashboard/preferences', method: 'PUT', body: preferences);
   Future<Map<String, dynamic>> notificationCapabilities() => request('/patient/notification-capabilities');
   Future<Map<String, dynamic>> sessions() => request('/mobile/security/sessions');
   Future<void> revokeSession(String id) async { await request('/mobile/security/sessions/$id', method: 'DELETE'); }

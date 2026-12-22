@@ -39,12 +39,13 @@ trap cleanup_partial_start ERR
 for app in frontend platform-admin patient-portal; do
   [[ -x "$ROOT_DIR/$app/node_modules/.bin/next" ]] || { echo "ERROR: $app dependencies are missing. Run make setup first." >&2; exit 1; }
 done
-# A production build and `next dev` do not share the same webpack chunk layout.
-# Remove only generated Next output so an interrupted/concurrent build cannot make
-# the dev server load a stale runtime (for example, missing ./1616.js).
+# A production build, `next dev`, and an interrupted dev compile do not share a
+# reliable webpack chunk layout. Remove generated Next output on every managed
+# dev startup so the server cannot load a stale runtime (for example, missing
+# ./1616.js or ./571.js). This never touches source, dependencies, or data.
 for app in frontend platform-admin patient-portal; do
-  if [[ -f "$ROOT_DIR/$app/.next/BUILD_ID" ]]; then
-    echo "Removing stale production cache for $app before dev startup."
+  if [[ -d "$ROOT_DIR/$app/.next" ]]; then
+    echo "Removing generated Next.js cache for $app before dev startup."
     rm -rf "$ROOT_DIR/$app/.next"
   fi
 done
@@ -59,7 +60,7 @@ if [[ "${MEDICORE_START_REDIS:-false}" == 'true' ]]; then
   mkdir -p "$STATE_DIR/redis/data"
   start_and_track redis redis "$ROOT_DIR" "$(log_file redis)" redis-server --bind 127.0.0.1 --port "$REDIS_PORT" --dir "$STATE_DIR/redis/data" --dbfilename dump.rdb --appendonly no --save 900 1 --save 300 10 --save 60 10000 --protected-mode yes --maxmemory-policy noeviction
 fi
-start_and_track api api "$ROOT_DIR" "$(log_file api)" php backend/artisan serve --host=127.0.0.1 --port="$API_PORT"
+start_and_track api api "$ROOT_DIR" "$(log_file api)" php -S "127.0.0.1:${API_PORT}" -t backend/public
 start_and_track hospital hospital "$ROOT_DIR/frontend" "$(log_file hospital)" ./node_modules/.bin/next dev --hostname 127.0.0.1 -p "$HOSPITAL_PORT"
 start_and_track platform platform "$ROOT_DIR/platform-admin" "$(log_file platform)" ./node_modules/.bin/next dev --hostname 127.0.0.1 -p "$PLATFORM_PORT"
 start_and_track patient patient "$ROOT_DIR/patient-portal" "$(log_file patient)" ./node_modules/.bin/next dev --hostname 127.0.0.1 -p "$PATIENT_PORT"

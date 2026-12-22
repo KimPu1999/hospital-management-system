@@ -64,7 +64,62 @@ class _RegisterPageState extends State<_RegisterPage> { final name = TextEditing
 }
 
 class _HomePage extends StatefulWidget { const _HomePage({required this.config, required this.session}); final MobileAppConfig config; final AuthSession session; @override State<_HomePage> createState() => _HomePageState(); }
-class _HomePageState extends State<_HomePage> { late Future<Map<String, dynamic>> dashboard; @override void initState() { super.initState(); dashboard = widget.session.client.request(widget.config.dashboardPath); } @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(widget.config.title), actions: [IconButton(onPressed: () => widget.session.logout(), icon: const Icon(Icons.logout), tooltip: 'Sign out')]), body: RefreshIndicator(onRefresh: () async { setState(() => dashboard = widget.session.client.request(widget.config.dashboardPath)); await dashboard; }, child: FutureBuilder<Map<String, dynamic>>(future: dashboard, builder: (context, snapshot) { if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator()); if (snapshot.hasError) return ListView(padding: const EdgeInsets.all(24), children: [Text('Unable to load authorized data.', style: Theme.of(context).textTheme.titleLarge), const SizedBox(height: 8), Text(snapshot.error.toString()), const SizedBox(height: 16), const Text('No clinical or operational data is fabricated by this app.')]); final data = snapshot.data?['data'] as Map<String, dynamic>? ?? const {}; final metrics = [('Appointments', data['appointments']), ('Prescriptions', data['prescriptions']), ('Laboratory results', data['laboratory_results']), ('Radiology reports', data['radiology_reports'])]; return ListView(padding: const EdgeInsets.all(24), children: [Text('Welcome, ${widget.session.user?['name'] ?? 'Patient'}', style: Theme.of(context).textTheme.headlineSmall), const SizedBox(height: 8), const Text('Only released and authorized information appears here.'), const SizedBox(height: 20), ...metrics.map((metric) => Card(child: ListTile(leading: const Icon(Icons.health_and_safety), title: Text(metric.$1), trailing: Text('${metric.$2 ?? 0}', style: Theme.of(context).textTheme.titleLarge))))]); })); }
+class _HomePageState extends State<_HomePage> {
+  late Future<Map<String, dynamic>> dashboard;
+  @override void initState() { super.initState(); dashboard = widget.session.client.request(widget.config.dashboardPath); }
+  Future<void> _selectContext() async {
+    try {
+      final result = await widget.session.client.contexts();
+      final raw = result['data']?['contexts'];
+      final contexts = raw is List ? raw.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList() : <Map<String, dynamic>>[];
+      if (!mounted) return;
+      final selected = await showModalBottomSheet<Map<String, dynamic>>(context: context, builder: (sheetContext) => SafeArea(child: ListView(shrinkWrap: true, children: [const ListTile(title: Text('Choose patient context')), ...contexts.map((item) => ListTile(title: Text(item['patient_id']?.toString() ?? 'Patient'), subtitle: Text(item['tenant_id']?.toString() ?? 'Hospital context'), onTap: () => Navigator.pop(sheetContext, item)))])));
+      if (selected == null) return;
+      await widget.session.client.setContext(tenantId: selected['tenant_id'].toString());
+      if (mounted) setState(() => dashboard = widget.session.client.request(widget.config.dashboardPath));
+    } catch (exception) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Context could not be changed: $exception')));
+    }
+  }
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(widget.config.title), actions: [IconButton(onPressed: _selectContext, icon: const Icon(Icons.account_tree_outlined), tooltip: 'Change patient context'), IconButton(onPressed: () => widget.session.logout(), icon: const Icon(Icons.logout), tooltip: 'Sign out')]),
+    body: RefreshIndicator(onRefresh: () async { setState(() => dashboard = widget.session.client.request(widget.config.dashboardPath)); await dashboard; }, child: FutureBuilder<Map<String, dynamic>>(
+      future: dashboard,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+        if (snapshot.hasError) return ListView(padding: const EdgeInsets.all(24), children: [Text('Unable to load authorized data.', style: Theme.of(context).textTheme.titleLarge), const SizedBox(height: 8), Text(snapshot.error.toString()), const SizedBox(height: 16), const Text('No clinical or operational data is fabricated by this app.')]);
+        final data = snapshot.data?['data'] is Map ? Map<String, dynamic>.from(snapshot.data!['data'] as Map) : <String, dynamic>{};
+        final patientDashboard = PatientDashboard.fromJson(data);
+        const labels = <String, String>{'profile': 'Profile', 'appointments': 'Appointments', 'opd_queue': 'OPD queue', 'medical_records': 'Released medical records', 'prescriptions': 'Prescriptions', 'medication_reminders': 'Medication reminders', 'laboratory': 'Laboratory', 'radiology': 'Radiology', 'admission': 'Admission', 'billing': 'Billing', 'payments': 'Payments', 'notifications': 'Notifications', 'quick_actions': 'Quick actions'};
+        final keys = labels.keys.where(patientDashboard.sections.containsKey).toList();
+        return ListView(padding: const EdgeInsets.all(24), children: [
+          Text('Welcome, ${widget.session.user?['name'] ?? 'Patient'}', style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 8),
+          const Text('Only released and authorized information appears here.'),
+          const SizedBox(height: 4),
+          Text('Pull to refresh. Context changes clear this dashboard before the next request.', style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 20),
+          ...keys.map((key) => _DashboardSectionCard(title: labels[key]!, section: patientDashboard.sections[key]!)),
+        ]);
+      },
+    )),
+  );
+}
+
+class _DashboardSectionCard extends StatelessWidget {
+  const _DashboardSectionCard({required this.title, required this.section});
+  final String title;
+  final DashboardSection section;
+  @override Widget build(BuildContext context) {
+    final (icon, label) = switch (section.state) {
+      'available' => (Icons.check_circle_outline, 'Available'),
+      'empty' => (Icons.inbox_outlined, 'No released or authorized records'),
+      'not_authorized' => (Icons.lock_outline, 'Not authorized for this account'),
+      'not_enabled' => (Icons.settings_outlined, 'Not enabled by the hospital'),
+      _ => (Icons.cloud_off_outlined, 'Temporarily unavailable'),
+    };
+    return Card(child: ListTile(leading: Icon(icon), title: Text(title), subtitle: Text(label), trailing: section.available ? const Icon(Icons.chevron_right) : null));
+  }
 }
 
 class _AuthScaffold extends StatelessWidget { const _AuthScaffold({required this.title, required this.child}); final String title; final Widget child; @override Widget build(BuildContext context) => Scaffold(body: SafeArea(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const Icon(Icons.local_hospital, size: 56, color: Color(0xff0d9488)), const SizedBox(height: 16), Text(title, style: Theme.of(context).textTheme.headlineMedium), const SizedBox(height: 24), child]))))); }

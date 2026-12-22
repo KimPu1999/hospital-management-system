@@ -116,7 +116,12 @@ Route::prefix('v1')->group(function () {
         Route::get('/mobile/security/sessions', [MobilePatientController::class, 'sessions']);
         Route::delete('/mobile/security/sessions/{id}', [MobilePatientController::class, 'revokeSession'])->whereUuid('id');
         Route::get('/patient/contexts', [MobilePatientController::class, 'contexts']);
+        Route::get('/patient/hospital-contexts', [MobilePatientController::class, 'hospitalContexts']);
+        Route::get('/patient/profile/summary', [MobilePatientController::class, 'profileSummary']);
+        Route::get('/patient/digital-id', [MobilePatientController::class, 'digitalId']);
         Route::get('/patient/dashboard', [MobilePatientController::class, 'dashboard']);
+        Route::get('/patient/dashboard/preferences', [MobilePatientController::class, 'dashboardPreferences']);
+        Route::put('/patient/dashboard/preferences', [MobilePatientController::class, 'updateDashboardPreferences']);
         Route::get('/patient/notification-capabilities', [MobilePatientController::class, 'notificationCapabilities']);
         Route::get('/mobile/devices', [MobilePatientController::class, 'devices']);
         Route::post('/mobile/devices', [MobilePatientController::class, 'registerDevice']);

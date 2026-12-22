@@ -137,6 +137,84 @@ final class MobilePatientController
         return response()->json(['success' => true, 'data' => ['contexts' => $this->contextList($request->user())], 'meta' => ['request_id' => $request->header('X-Request-ID')]]);
     }
 
+    public function hospitalContexts(Request $request): JsonResponse
+    {
+        $context = $this->activeContext($request);
+        if (! $context) return $this->error('A verified, active patient portal identity is required.', 'PATIENT_PORTAL_FORBIDDEN', 403, $request);
+
+        $appointments = DB::table('appointments')->where('tenant_id', $context['tenant_id'])->whereIn('patient_id', $context['patient_ids'])->whereNotNull('hospital_id')->pluck('hospital_id');
+        $admissions = DB::table('inpatient_encounters')->where('tenant_id', $context['tenant_id'])->whereIn('patient_id', $context['patient_ids'])->whereNotNull('hospital_id')->pluck('hospital_id');
+        $hospitalIds = $appointments->merge($admissions)->unique()->values();
+        $hospitals = DB::table('hospitals')->where('tenant_id', $context['tenant_id'])->whereIn('id', $hospitalIds->all())->get(['id', 'name', 'status']);
+
+        return response()->json(['success' => true, 'data' => [
+            'state' => $hospitals->isEmpty() ? 'empty' : 'available',
+            'contexts' => $hospitals->map(fn ($hospital) => ['hospital_id' => (string) $hospital->id, 'name' => $hospital->name, 'status' => $hospital->status, 'tenant_id' => $context['tenant_id']])->values(),
+        ], 'meta' => ['request_id' => $request->header('X-Request-ID')]]);
+    }
+
+    public function profileSummary(Request $request): JsonResponse
+    {
+        $context = $this->activeContext($request);
+        if (! $context) return $this->error('A verified, active patient portal identity is required.', 'PATIENT_PORTAL_FORBIDDEN', 403, $request);
+
+        $patients = DB::table('patients as p')->leftJoin('patient_names as n', function ($join): void {
+            $join->on('n.patient_id', '=', 'p.id')->where('n.is_current', true);
+        })->whereIn('p.id', $context['patient_ids'])->get(['p.id', 'p.canonical_mrn', 'p.status', 'n.preferred_name', 'n.english_full_name', 'n.myanmar_full_name']);
+
+        return response()->json(['success' => true, 'data' => [
+            'user' => $this->userResource($request->user()),
+            'patients' => $patients,
+            'context' => $context,
+        ], 'meta' => ['request_id' => $request->header('X-Request-ID')]]);
+    }
+
+    public function digitalId(Request $request): JsonResponse
+    {
+        $account = $this->account($request);
+        if (! $account) return $this->error('A verified, active patient portal identity is required.', 'PATIENT_PORTAL_FORBIDDEN', 403, $request);
+
+        $cards = DB::table('patient_digital_card_issuances as cards')->join('patient_account_links as links', 'links.id', '=', 'cards.patient_link_id')->where('cards.tenant_id', $account->tenant_id)->where('cards.portal_account_id', $account->id)->where('links.portal_account_id', $account->id)->where('links.verification_status', 'verified')->where('links.is_active', true)->whereNull('cards.revoked_at')->orderByDesc('cards.issued_at')->get(['cards.id', 'cards.patient_link_id', 'cards.card_reference', 'cards.issued_at']);
+        return response()->json(['success' => true, 'data' => [
+            'state' => $cards->isEmpty() ? 'not_enabled' : 'available',
+            'digital_id' => $cards->isEmpty() ? null : ['issuances' => $cards],
+            'reason' => $cards->isEmpty() ? 'DIGITAL_ID_NOT_ISSUED_BY_HOSPITAL' : null,
+        ], 'meta' => ['request_id' => $request->header('X-Request-ID')]]);
+    }
+
+    public function dashboardPreferences(Request $request): JsonResponse
+    {
+        $account = $this->account($request);
+        if (! $account) return $this->error('A verified, active patient portal identity is required.', 'PATIENT_PORTAL_FORBIDDEN', 403, $request);
+
+        $row = DB::table('patient_dashboard_preferences')->where('portal_account_id', $account->id)->first();
+        return response()->json(['success' => true, 'data' => ['preferences' => $row ?: $this->defaultDashboardPreferences($account)], 'meta' => ['request_id' => $request->header('X-Request-ID')]]);
+    }
+
+    public function updateDashboardPreferences(Request $request): JsonResponse
+    {
+        $account = $this->account($request);
+        $context = $this->activeContext($request);
+        if (! $account || ! $context) return $this->error('A verified, active patient portal identity is required.', 'PATIENT_PORTAL_FORBIDDEN', 403, $request);
+        $data = $request->validate([
+            'section_order' => ['sometimes', 'array', 'max:32'],
+            'section_order.*' => ['string', 'max:64'],
+            'quick_actions' => ['sometimes', 'array', 'max:16'],
+            'quick_actions.*' => ['string', 'max:64'],
+            'density' => ['sometimes', 'in:comfortable,compact'],
+        ]);
+        $values = [
+            'tenant_id' => $context['tenant_id'],
+            'section_order' => json_encode($data['section_order'] ?? []),
+            'quick_actions' => json_encode($data['quick_actions'] ?? []),
+            'density' => $data['density'] ?? 'comfortable',
+            'selected_context' => json_encode(['tenant_id' => $context['tenant_id']]),
+            'updated_at' => now(),
+        ];
+        DB::table('patient_dashboard_preferences')->updateOrInsert(['portal_account_id' => $account->id], $values);
+        return $this->dashboardPreferences($request);
+    }
+
     public function dashboard(Request $request): JsonResponse
     {
         $context = $this->activeContext($request);
@@ -144,6 +222,22 @@ final class MobilePatientController
         $tenant = $context['tenant_id'];
         $patientIds = $context['patient_ids'];
         $count = static fn (string $table, string $column = 'patient_id'): int => (int) DB::table($table)->where('tenant_id', $tenant)->whereIn($column, $patientIds)->count();
+        $account = $this->account($request);
+        $sections = [
+            'profile' => $this->dashboardSection(fn () => DB::table('patient_names')->whereIn('patient_id', $patientIds)->where('is_current', true)->get(['patient_id', 'preferred_name', 'english_full_name', 'myanmar_full_name'])),
+            'appointments' => $this->dashboardSection(fn () => DB::table('appointments')->where('tenant_id', $tenant)->whereIn('patient_id', $patientIds)->whereIn('status', ['requested', 'confirmed', 'checked_in', 'waiting', 'called'])->orderBy('starts_at')->limit(5)->get(['id', 'appointment_reference', 'starts_at', 'ends_at', 'status', 'hospital_id', 'branch_id', 'practitioner_id'])),
+            'opd_queue' => $this->dashboardSection(fn () => DB::table('queue_entries as qe')->join('queue_definitions as q', 'q.id', '=', 'qe.queue_id')->leftJoin('hospitals as h', 'h.id', '=', 'q.hospital_id')->leftJoin('departments as d', 'd.id', '=', 'q.department_id')->where('q.tenant_id', $tenant)->whereIn('qe.patient_id', $patientIds)->whereIn('qe.status', ['waiting', 'called', 'recalled', 'deferred'])->orderByDesc('qe.issued_at')->limit(3)->get(['qe.id', 'qe.token_display', 'qe.status', 'qe.issued_at', 'q.hospital_id', 'h.name as hospital_name', 'q.department_id', 'd.name as department_name'])),
+            'medical_records' => $this->dashboardSection(fn () => ['released_count' => (int) DB::table('clinical_record_releases')->where('tenant_id', $tenant)->whereIn('patient_id', $patientIds)->where('release_status', 'released')->whereNotNull('released_at')->count()]),
+            'prescriptions' => $this->dashboardSection(fn () => ['active_count' => (int) DB::table('prescriptions')->where('tenant_id', $tenant)->whereIn('patient_id', $patientIds)->whereNotNull('signed_at')->whereNull('cancelled_at')->whereNotIn('status', ['draft', 'cancelled', 'discontinued'])->count()]),
+            'medication_reminders' => $this->dashboardSection(fn () => $account ? DB::table('patient_medication_reminders')->where('tenant_id', $tenant)->where('portal_account_id', $account->id)->where('status', 'active')->orderBy('created_at')->limit(5)->get(['id', 'medication_reference', 'schedule', 'status']) : []),
+            'laboratory' => $this->dashboardSection(fn () => ['released_count' => (int) DB::table('laboratory_diagnostic_reports')->where('tenant_id', $tenant)->whereIn('patient_id', $patientIds)->whereNotNull('released_at')->count()]),
+            'radiology' => $this->dashboardSection(fn () => ['released_count' => (int) DB::table('radiology_reports')->where('tenant_id', $tenant)->whereIn('patient_id', $patientIds)->whereNotNull('released_at')->count()]),
+            'admission' => $this->dashboardSection(fn () => DB::table('inpatient_encounters')->where('tenant_id', $tenant)->whereIn('patient_id', $patientIds)->whereNotIn('status', ['cancelled', 'discharged'])->orderByDesc('admitted_at')->limit(1)->get(['id', 'admission_number', 'hospital_id', 'branch_id', 'status', 'admitted_at'])),
+            'billing' => $this->dashboardSection(fn () => $this->billingSummary($tenant, $patientIds)),
+            'payments' => $this->dashboardSection(fn () => $this->paymentSummary($tenant, $patientIds)),
+            'notifications' => $this->dashboardSection(fn () => $account ? ['unread_count' => (int) DB::table('notification_recipients')->where('tenant_id', $tenant)->where('patient_account_id', $account->id)->where('status', 'unread')->whereNull('archived_at')->count()] : []),
+            'quick_actions' => $this->dashboardSection(fn () => ['routes' => ['/appointments', '/queue-status', '/medical-history', '/prescriptions', '/notifications']]),
+        ];
 
         return response()->json(['success' => true, 'data' => [
             'context' => ['tenant_id' => $tenant, 'patient_ids' => $patientIds],
@@ -151,6 +245,8 @@ final class MobilePatientController
             'prescriptions' => (int) DB::table('prescriptions')->where('tenant_id', $tenant)->whereIn('patient_id', $patientIds)->whereNotNull('signed_at')->whereNull('cancelled_at')->count(),
             'laboratory_results' => (int) DB::table('laboratory_diagnostic_reports')->where('tenant_id', $tenant)->whereIn('patient_id', $patientIds)->whereNotNull('released_at')->count(),
             'radiology_reports' => (int) DB::table('radiology_reports')->where('tenant_id', $tenant)->whereIn('patient_id', $patientIds)->whereNotNull('released_at')->count(),
+            'server_timestamp' => now()->toISOString(),
+            'sections' => $sections,
         ], 'meta' => ['request_id' => $request->header('X-Request-ID')]]);
     }
 
@@ -232,6 +328,70 @@ final class MobilePatientController
     private function account(Request $request): ?object
     {
         return DB::table('patient_portal_accounts')->where('user_id', $request->user()->getAuthIdentifier())->where('status', 'active')->first();
+    }
+
+    private function dashboardSection(callable $loader): array
+    {
+        try {
+            $data = $loader();
+            $empty = $data === null || $data === [] || ($data instanceof \Illuminate\Support\Collection && $data->isEmpty());
+            if (is_array($data)) $empty = $empty || $this->dashboardDataIsEmpty($data);
+            $state = $empty ? 'empty' : 'available';
+            if (is_array($data) && (($data['available'] ?? true) === false)) $state = 'not_authorized';
+            return ['state' => $state, 'updated_at' => now()->toISOString(), 'data' => $data];
+        } catch (\Throwable) {
+            return ['state' => 'temporarily_unavailable', 'updated_at' => now()->toISOString(), 'data' => null];
+        }
+    }
+
+    private function dashboardDataIsEmpty(array $data): bool
+    {
+        foreach ($data as $key => $value) {
+            if (in_array($key, ['available', 'financial_state'], true)) continue;
+            if ($value instanceof \Illuminate\Support\Collection) {
+                if ($value->isNotEmpty()) return false;
+                continue;
+            }
+            if (is_numeric($value)) {
+                if ((float) $value > 0) return false;
+                continue;
+            }
+            if (is_array($value)) {
+                if ($value !== []) return false;
+                continue;
+            }
+            if ($value !== null && $value !== '') return false;
+        }
+        return true;
+    }
+
+    private function defaultDashboardPreferences(object $account): array
+    {
+        return [
+            'tenant_id' => (string) $account->tenant_id,
+            'portal_account_id' => (string) $account->id,
+            'section_order' => [],
+            'quick_actions' => [],
+            'density' => 'comfortable',
+            'selected_context' => ['tenant_id' => (string) $account->tenant_id],
+            'updated_at' => null,
+        ];
+    }
+
+    private function billingSummary(string $tenant, array $patientIds): array
+    {
+        $accounts = DB::table('patient_billing_accounts')->where('tenant_id', $tenant)->whereIn('patient_id', $patientIds)->pluck('id');
+        if ($accounts->isEmpty()) return ['available' => false, 'reason' => 'NO_AUTHORIZED_BILLING_ACCOUNT'];
+        $invoices = DB::table('patient_invoices')->where('tenant_id', $tenant)->whereIn('account_id', $accounts->all())->whereNotIn('status', ['draft', 'voided'])->get(['total_amount', 'currency', 'status']);
+        return ['available' => true, 'invoice_count' => $invoices->count(), 'posted_totals' => $invoices->groupBy('currency')->map(fn ($rows) => (string) $rows->sum('total_amount'))->all(), 'financial_state' => 'canonical_posted_records_only'];
+    }
+
+    private function paymentSummary(string $tenant, array $patientIds): array
+    {
+        $accounts = DB::table('patient_billing_accounts')->where('tenant_id', $tenant)->whereIn('patient_id', $patientIds)->pluck('id');
+        if ($accounts->isEmpty()) return ['available' => false, 'reason' => 'NO_AUTHORIZED_BILLING_ACCOUNT'];
+        $payments = DB::table('payment_transactions')->where('tenant_id', $tenant)->whereIn('account_id', $accounts->all())->where('status', 'verified')->orderByDesc('verified_at')->limit(5)->get(['id', 'payment_reference', 'amount', 'currency', 'status', 'verified_at']);
+        return ['available' => true, 'recent' => $payments];
     }
 
     private function upsertDevice(object $account, array $data): object
