@@ -45,7 +45,7 @@ export default function PlatformShell({children}:{children:React.ReactNode}) {
       if (active && error instanceof ApiError && [401,403].includes(error.status)) router.replace('/login');
     }).finally(() => { if (active) setChecking(false); });
     return () => { active = false; };
-  }, [isPublicAuthPage, pathname, router]);
+  }, [isPublicAuthPage, router]);
   useEffect(() => { const saved = localStorage.getItem('medicore-platform-sidebar'); if (saved) setCollapsed(saved === 'collapsed'); const savedLocale = localStorage.getItem('medicore-platform-locale'); if (savedLocale === 'en' || savedLocale === 'my') setLocale(savedLocale); const savedTheme = localStorage.getItem('medicore-platform-theme'); if (savedTheme === 'system' || savedTheme === 'light' || savedTheme === 'dark') setTheme(savedTheme); }, []);
   useEffect(() => { document.documentElement.lang = locale; document.documentElement.dataset.theme = theme; localStorage.setItem('medicore-platform-locale', locale); localStorage.setItem('medicore-platform-theme', theme); }, [locale, theme]);
   useEffect(() => { const key = (event: globalThis.KeyboardEvent) => {if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {event.preventDefault(); setSearchOpen(true)}}; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, []);
@@ -66,7 +66,7 @@ export default function PlatformShell({children}:{children:React.ReactNode}) {
       <div className="admin-brand"><span className="admin-brand-mark">✚</span><span>MEDICORE</span></div><p className="admin-eyebrow">PLATFORM ADMIN</p>
       <button className="admin-sidebar-toggle" type="button" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={toggleSidebar}>{collapsed ? '›' : '‹'}<span>{collapsed ? 'Expand' : 'Collapse'}</span></button>
       <nav>{navGroups.map(group => <div className="admin-nav-group" key={group.id}><div className="admin-nav-group-label">{group.label}</div>{group.items.filter(permitted).map(item => <Link key={item.id} href={item.href} aria-current={pathname === item.href ? 'page' : undefined} className={pathname === item.href ? 'active' : ''}><span className="admin-nav-icon">{item.icon}</span><span>{item.label}</span></Link>)}</div>)}</nav>
-      <div className="admin-side-foot"><span className="status-dot"/> API boundary connected</div>
+      <div className="admin-side-foot"><span className="status-dot"/> Authorization boundary enforced</div>
     </aside>
     <section className="admin-main">
       <header className="admin-head"><div className="admin-head-left"><button className="admin-mobile-menu" type="button" aria-label="Open navigation" onClick={() => setMobileOpen(true)}>☰</button><div><span className="admin-eyebrow">MEDICORE CONTROL PLANE</span><strong>Platform administration</strong></div></div><div className="admin-head-actions">

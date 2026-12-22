@@ -41,7 +41,6 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
   if (!(init.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-  if (isMutation) await ensureCsrf();
   const token = csrfToken();
   if (token && isMutation) headers.set('X-XSRF-TOKEN', token);
   const tenantId = typeof window !== 'undefined' ? window.localStorage.getItem('medicore_tenant_id') : null;
