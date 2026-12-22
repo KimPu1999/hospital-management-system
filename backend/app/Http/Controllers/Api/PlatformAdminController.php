@@ -646,7 +646,7 @@ class PlatformAdminController
         try { return \Carbon\CarbonImmutable::parse($value); } catch (\Throwable) { return $fallback; }
     }
 
-    private function authorized(Request $request): bool { $user=$request->user(); return $user && DB::table('user_role_assignments as ura')->join('roles as r','r.id','=','ura.role_id')->where('ura.user_id',$user->getAuthIdentifier())->where('r.name','platform_administrator')->exists(); }
+    private function authorized(Request $request): bool { $user=$request->user(); return $user && $user->is_active && in_array($user->status ?? 'active', ['active'], true) && DB::table('user_role_assignments as ura')->join('roles as r','r.id','=','ura.role_id')->where('ura.user_id',$user->getAuthIdentifier())->whereRaw('lower(r.name) = ?', ['platform_administrator'])->exists(); }
     private function exists(string $table, mixed $id): bool { return is_string($id) && preg_match('/^[0-9a-fA-F-]{36}$/',$id) && DB::table($table)->where('id',$id)->exists(); }
     private function columns(string $table): array { return DB::getSchemaBuilder()->getColumnListing($table); }
     private function rows(Request $request, $query): JsonResponse { $p=$query->paginate(min(max($request->integer('per_page',25),1),100)); return response()->json(['success'=>true,'data'=>$p->items(),'meta'=>['scope'=>'platform','request_id'=>$request->header('X-Request-ID'),'pagination'=>['page'=>$p->currentPage(),'per_page'=>$p->perPage(),'total'=>$p->total(),'last_page'=>$p->lastPage()]]]); }

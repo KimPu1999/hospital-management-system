@@ -1,6 +1,8 @@
 <?php
 namespace App\Http\Controllers\Api;
 
+use App\Events\AppointmentUpdated;
+use App\Services\AppointmentBookingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,6 +15,8 @@ use App\Models\Appointment;
 /** Phase 23 boundary. Patient data is not fabricated and staff APIs are not exposed to portal callers. */
 class PatientPortalController
 {
+    public function __construct(private readonly AppointmentBookingService $booking) {}
+
     public function health(Request $request): JsonResponse
     {
         return response()->json(['success' => true, 'data' => ['service' => 'patient-portal', 'status' => 'available'], 'meta' => ['request_id' => $request->header('X-Request-ID')]]);
@@ -112,11 +116,11 @@ class PatientPortalController
         if ($denied = $this->denyNonPatient($request)) return $denied;
         [$tenant, $patientIds] = $this->patientContext($request);
         if ($resource === 'appointments') {
-            $data=$request->validate(['patient_id'=>'required|uuid','practitioner_id'=>'required|uuid','hospital_id'=>'required|uuid','branch_id'=>'nullable|uuid','starts_at'=>'required|date','ends_at'=>'required|date|after:starts_at','booking_channel'=>'nullable|string|max:24','appointment_type'=>'nullable|string|max:24','reason'=>'nullable|string','idempotency_key'=>'required|string|max:120']);
+            $data=$request->validate(['patient_id'=>'required|uuid','practitioner_id'=>'required|uuid','hospital_id'=>'required|uuid','branch_id'=>'nullable|uuid','department_id'=>'nullable|uuid','service_id'=>'nullable|uuid','starts_at'=>'required|date','ends_at'=>'required|date|after:starts_at','booking_channel'=>'nullable|string|max:24','appointment_type'=>'nullable|string|max:24','reason'=>'nullable|string','idempotency_key'=>'required|string|max:120']);
             if(!in_array($data['patient_id'],$patientIds,true)) return $this->error('Patient is not linked to this verified portal account.','PATIENT_CONTEXT_FORBIDDEN',403,$request);
-            if(!DB::table('practitioners')->where('tenant_id',$tenant)->where('id',$data['practitioner_id'])->where('status','active')->exists()||!DB::table('hospitals')->where('tenant_id',$tenant)->where('id',$data['hospital_id'])->exists()) return $this->error('Doctor or hospital is unavailable in this care context.','REFERENCE_NOT_FOUND',422,$request);
-            $appointment=DB::transaction(function()use($tenant,$data){$existing=Appointment::where('tenant_id',$tenant)->where('idempotency_key',$data['idempotency_key'])->first();if($existing)return $existing;$busy=Appointment::where('tenant_id',$tenant)->where('practitioner_id',$data['practitioner_id'])->whereNotIn('status',['cancelled','expired','no_show'])->where('starts_at','<',$data['ends_at'])->where('ends_at','>',$data['starts_at'])->lockForUpdate()->exists();if($busy)abort(409,'The selected appointment time is no longer available.');return Appointment::create($data+['tenant_id'=>$tenant,'booking_channel'=>$data['booking_channel']??'patient_portal','appointment_type'=>$data['appointment_type']??'consultation','status'=>'requested']);});
-            return response()->json(['success'=>true,'message'=>'Appointment request submitted','data'=>$appointment],201);
+            ['appointment' => $appointment, 'created' => $created] = $this->booking->book($tenant, $data, $request->user()->getAuthIdentifier(), 'patient_portal');
+            if ($created) event(new AppointmentUpdated($tenant, (string) $appointment->hospital_id, (string) $appointment->id, 1, 'appointment.created'));
+            return response()->json(['success'=>true,'message'=>$created ? 'Appointment request submitted' : 'Appointment request already exists','data'=>$appointment], $created ? 201 : 200);
         }
         if ($resource === 'support/tickets') {
             $data=$request->validate(['category'=>'required|string|max:80','subject'=>'required|string|max:240']); $account=DB::table('patient_portal_accounts')->where('user_id',$request->user()->getAuthIdentifier())->where('tenant_id',$tenant)->first(); if(!$account)return $this->error('A patient portal account is required for support.','PATIENT_ACCOUNT_REQUIRED',422,$request); $id=Str::uuid(); DB::table('support_tickets')->insert(['id'=>$id,'tenant_id'=>$tenant,'patient_account_id'=>$account->id,'category'=>$data['category'],'subject'=>$data['subject'],'status'=>'open','priority'=>'normal','created_at'=>now()]); return response()->json(['success'=>true,'message'=>'Support ticket created','data'=>DB::table('support_tickets')->where('id',$id)->first()],201);
@@ -145,7 +149,13 @@ class PatientPortalController
     {
         $query = match ($resource) {
             'hospitals' => DB::table('hospitals as h')->join('directory_publications as dp', function ($join): void { $join->on('dp.entity_id', '=', 'h.id')->where('dp.entity_type', 'hospital')->where('dp.status', 'published'); })->join('tenants as t', function ($join): void { $join->on('t.id', '=', 'h.tenant_id')->where('t.is_active', true); })->select(['h.id', 'h.name', 'h.code', 'h.organization_id', 'dp.verified_at', 'dp.published_at']),
-            'doctors' => DB::table('practitioners')->where('status','active')->select(['id','doctor_code','professional_title','english_full_name','myanmar_full_name','primary_hospital_id']),
+            'doctors' => DB::table('practitioners as p')
+                ->join('directory_publications as dp', function ($join): void { $join->on('dp.entity_id', '=', 'p.id')->where('dp.entity_type', 'doctor')->where('dp.status', 'published'); })
+                ->join('hospitals as h', 'h.id', '=', 'p.primary_hospital_id')
+                ->join('directory_publications as hp', function ($join): void { $join->on('hp.entity_id', '=', 'h.id')->where('hp.entity_type', 'hospital')->where('hp.status', 'published'); })
+                ->join('tenants as t', function ($join): void { $join->on('t.id', '=', 'p.tenant_id')->where('t.is_active', true); })
+                ->where('p.status','active')
+                ->select(['p.id','p.doctor_code','p.professional_title','p.english_full_name','p.myanmar_full_name','p.primary_hospital_id','dp.payload']),
             default => null,
         };
         if ($resource === 'hospitals' && $slug !== null) $query->where('code', $slug);

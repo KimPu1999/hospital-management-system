@@ -4,18 +4,18 @@ namespace App\Http\Controllers\Api;
 
 use App\Events\AppointmentUpdated;
 use App\Models\Appointment;
-use App\Models\Hospital;
-use App\Models\Patient;
-use App\Models\Practitioner;
+use App\Services\AppointmentBookingService;
 use App\Services\TenantContext;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class AppointmentController
 {
-    public function __construct(private readonly TenantContext $tenantContext) {}
+    public function __construct(
+        private readonly TenantContext $tenantContext,
+        private readonly AppointmentBookingService $booking,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -41,17 +41,10 @@ class AppointmentController
     {
         $tenantId = $this->tenantContext->id($request);
         if ($tenantId === null) return $this->contextRequired($request);
-        $data = $request->validate(['appointment_reference' => ['required', 'string', 'max:80'], 'patient_id' => ['required', 'uuid'], 'practitioner_id' => ['required', 'uuid'], 'hospital_id' => ['required', 'uuid'], 'branch_id' => ['nullable', 'uuid'], 'starts_at' => ['required', 'date'], 'ends_at' => ['required', 'date', 'after:starts_at'], 'booking_channel' => ['required', 'string', 'max:24'], 'appointment_type' => ['sometimes', 'string', 'max:24'], 'reason' => ['nullable', 'string'], 'idempotency_key' => ['required', 'string', 'max:120']]);
-        $this->assertTenantRecords($tenantId, $data);
-        [$appointment, $created] = DB::transaction(function () use ($tenantId, $data): array {
-            $existing = Appointment::query()->where('tenant_id', $tenantId)->where('idempotency_key', $data['idempotency_key'])->first();
-            if ($existing) return [$existing, false];
-            $overlap = Appointment::query()->where('tenant_id', $tenantId)->where('practitioner_id', $data['practitioner_id'])->whereNotIn('status', ['cancelled', 'expired', 'no_show'])->where('starts_at', '<', $data['ends_at'])->where('ends_at', '>', $data['starts_at'])->lockForUpdate()->exists();
-            if ($overlap) abort(409, 'Practitioner has an overlapping appointment');
-            return [Appointment::create($data + ['tenant_id' => $tenantId]), true];
-        });
+        $data = $request->validate(['appointment_reference' => ['sometimes', 'string', 'max:80'], 'patient_id' => ['required', 'uuid'], 'practitioner_id' => ['required', 'uuid'], 'hospital_id' => ['required', 'uuid'], 'branch_id' => ['nullable', 'uuid'], 'department_id' => ['nullable', 'uuid'], 'service_id' => ['nullable', 'uuid'], 'starts_at' => ['required', 'date'], 'ends_at' => ['required', 'date', 'after:starts_at'], 'booking_channel' => ['required', 'string', 'max:24'], 'appointment_type' => ['sometimes', 'string', 'max:24'], 'reason' => ['nullable', 'string'], 'idempotency_key' => ['required', 'string', 'max:120']]);
+        ['appointment' => $appointment, 'created' => $created] = $this->booking->book($tenantId, $data, optional($request->user())->getAuthIdentifier(), 'staff');
         if ($created) event(new AppointmentUpdated($tenantId, (string) $appointment->hospital_id, (string) $appointment->id, 1, 'appointment.created'));
-        return response()->json(['success' => true, 'message' => 'Appointment created', 'data' => $appointment, 'meta' => ['request_id' => $request->header('X-Request-ID')]], 201);
+        return response()->json(['success' => true, 'message' => $created ? 'Appointment created' : 'Appointment request already exists', 'data' => $appointment, 'meta' => ['request_id' => $request->header('X-Request-ID')]], $created ? 201 : 200);
     }
 
     public function show(Request $request, string $id): JsonResponse
@@ -104,10 +97,6 @@ class AppointmentController
         return response()->json(['success' => true, 'message' => 'Appointment status updated', 'data' => $appointment, 'meta' => ['request_id' => $request->header('X-Request-ID')]]);
     }
 
-    private function assertTenantRecords(string $tenantId, array $data): void
-    {
-        if (! Patient::where('tenant_id', $tenantId)->whereKey($data['patient_id'])->exists() || ! Practitioner::where('tenant_id', $tenantId)->whereKey($data['practitioner_id'])->exists() || ! Hospital::where('tenant_id', $tenantId)->whereKey($data['hospital_id'])->exists()) abort(422, 'Referenced records are outside the authorized tenant');
-    }
     private function contextRequired(Request $request): JsonResponse { return response()->json(['success' => false, 'message' => 'Authorized tenant context is required', 'code' => 'TENANT_CONTEXT_REQUIRED', 'meta' => ['request_id' => $request->header('X-Request-ID')]], 403); }
     private function notFound(Request $request): JsonResponse { return response()->json(['success' => false, 'message' => 'Appointment not found', 'code' => 'NOT_FOUND', 'meta' => ['request_id' => $request->header('X-Request-ID')]], 404); }
 }

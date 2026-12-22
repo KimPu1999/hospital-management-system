@@ -32,7 +32,13 @@ class ResolveTenantContext
         }
         $branchId = $request->header('X-Branch-ID');
         if ($branchId !== null) {
-            if (! preg_match('/^[0-9a-fA-F-]{36}$/', $branchId) || ! DB::table('user_branch_memberships as bm')->join('branches as b', 'b.id', '=', 'bm.branch_id')->where('bm.user_id', $user->getAuthIdentifier())->where('bm.branch_id', strtolower($branchId))->where('b.tenant_id', $tenantId)->exists()) return $this->deny('Branch context is not authorized.', 'BRANCH_CONTEXT_FORBIDDEN', 403);
+            $branchQuery = DB::table('user_branch_memberships as bm')
+                ->join('branches as b', 'b.id', '=', 'bm.branch_id')
+                ->where('bm.user_id', $user->getAuthIdentifier())
+                ->where('bm.branch_id', strtolower($branchId))
+                ->where('b.tenant_id', $tenantId);
+            if ($hospitalId !== null) $branchQuery->where('b.hospital_id', strtolower($hospitalId));
+            if (! preg_match('/^[0-9a-fA-F-]{36}$/', $branchId) || ! $branchQuery->exists()) return $this->deny('Branch context is not authorized.', 'BRANCH_CONTEXT_FORBIDDEN', 403);
             $request->attributes->set('branch_id', strtolower($branchId));
         }
         $request->attributes->set('tenant_id', $tenantId);

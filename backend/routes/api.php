@@ -62,9 +62,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/auth/sessions', [AuthController::class, 'sessions']);
         Route::post('/auth/change-password', [AuthController::class, 'changePassword']);
     });
-    Route::middleware(['web', 'auth:sanctum'])->get('/auth/contexts', [TenantContextController::class, 'index']);
-    Route::middleware(['web', 'auth:sanctum'])->post('/auth/contexts/select', [TenantContextController::class, 'select']);
-    Route::middleware(['web', 'auth:sanctum'])->group(function () {
+    Route::middleware(['web', 'auth:sanctum', 'revoked.session'])->get('/auth/contexts', [TenantContextController::class, 'index']);
+    Route::middleware(['web', 'auth:sanctum', 'revoked.session'])->post('/auth/contexts/select', [TenantContextController::class, 'select']);
+    Route::middleware(['web', 'auth:sanctum', 'revoked.session'])->group(function () {
         Route::get('/platform/dashboard/overview', [PlatformAdminController::class, 'overview']);
         Route::get('/platform/workspace/overview', [PlatformAdminController::class, 'workspaceOverview']);
         Route::get('/platform/onboarding/overview', [PlatformAdminController::class, 'onboardingOverview']);
