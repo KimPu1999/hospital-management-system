@@ -82,7 +82,7 @@ class EnterpriseReadService
         $count = fn (string $table, array $where = []) => (int) DB::table($table)->where('tenant_id', $tenant)->where($where)->count();
         $sum = fn (string $table, string $column, array $where = []) => (string) (DB::table($table)->where('tenant_id', $tenant)->where($where)->sum($column) ?? '0');
         $data = match ($domain) {
-            'billing' => ['total_billed' => $sum('patient_invoices', 'total_amount', ['status' => 'issued']), 'payments_received' => $sum('payment_transactions', 'amount', ['status' => 'verified']), 'unpaid_invoices' => $count('patient_invoices', ['status' => 'issued']), 'partially_paid_invoices' => $count('patient_invoices', ['status' => 'partially_paid']), 'pending_refunds' => $count('refund_requests', ['status' => 'requested']), 'insurance_receivables' => $sum('insurance_claims', 'amount', ['status' => 'submitted'])],
+            'billing' => $this->billingDashboard($tenant),
             'finance' => ['posted_journals' => $count('accounting_journal_entries', ['status' => 'posted']), 'ledger_debits' => $sum('accounting_ledger_entries', 'debit_amount'), 'ledger_credits' => $sum('accounting_ledger_entries', 'credit_amount'), 'open_periods' => $count('accounting_periods', ['status' => 'open']), 'accounts' => $count('accounting_accounts', ['status' => 'active'])],
             'hr' => ['employees' => $count('employees'), 'active_employees' => $count('employees', ['employment_status' => 'active']), 'attendance_records' => $count('attendance_daily_records'), 'open_leave_requests' => $count('employee_leave_requests', ['status' => 'requested']), 'payroll_runs' => $count('payroll_runs')],
             'inventory' => ['active_items' => $count('inventory_items', ['status' => 'active']), 'on_hand_quantity' => $sum('inventory_balance_projections', 'on_hand_quantity'), 'available_quantity' => $sum('inventory_balance_projections', 'available_quantity'), 'low_stock_items' => $count('inventory_reorder_policies', ['status' => 'active']), 'pending_receipts' => $count('goods_receipts', ['status' => 'draft']), 'expired_lots' => (int) DB::table('inventory_lots')->where('tenant_id', $tenant)->where('expiry_at', '<', now())->count()],
@@ -104,6 +104,49 @@ class EnterpriseReadService
             'finance/books' => ['table' => 'accounting_books', 'fields' => ['entity_id','code','name','status'], 'required' => ['entity_id','code','name']],
             'finance/accounts' => ['table' => 'accounting_accounts', 'fields' => ['book_id','group_id','code','name','account_class','normal_balance','status'], 'required' => ['book_id','code','name','account_class','normal_balance']],
             'hr/employees' => ['table' => 'employees', 'fields' => ['employee_number','user_id','practitioner_id','english_name','myanmar_name','preferred_name','employment_status','joining_date','department_reference','position_id','primary_hospital_id','primary_branch_id','status'], 'required' => ['employee_number','english_name']],
+        ];
+    }
+
+    /**
+     * Calculate invoice state from posted invoices and verified allocations.
+     * Counting every `issued` invoice as unpaid was incorrect once an invoice
+     * had a verified payment allocation, and could expose an overstated AR
+     * metric to staff dashboards.
+     */
+    private function billingDashboard(string $tenant): array
+    {
+        $posted = DB::table('patient_invoices as i')
+            ->where('i.tenant_id', $tenant)
+            ->whereNotIn('i.status', ['draft', 'voided']);
+        $allocationStatuses = ['allocated', 'applied', 'posted', 'verified', 'confirmed'];
+        $verifiedAllocations = DB::table('payment_allocations as a')
+            ->join('payment_transactions as p', 'p.id', '=', 'a.payment_id')
+            ->where('a.tenant_id', $tenant)
+            ->where('p.tenant_id', $tenant)
+            ->where('p.status', 'verified')
+            ->whereIn('a.status', $allocationStatuses)
+            ->whereNotNull('a.invoice_id')
+            ->select('a.invoice_id', DB::raw('SUM(a.amount) AS allocated_amount'))
+            ->groupBy('a.invoice_id');
+
+        $unpaid = (clone $posted)
+            ->leftJoinSub($verifiedAllocations, 'pa', 'pa.invoice_id', '=', 'i.id')
+            ->whereRaw('i.total_amount > COALESCE(pa.allocated_amount, 0)')
+            ->count('i.id');
+        $partiallyPaid = (clone $posted)
+            ->leftJoinSub($verifiedAllocations, 'pa', 'pa.invoice_id', '=', 'i.id')
+            ->whereRaw('COALESCE(pa.allocated_amount, 0) > 0')
+            ->whereRaw('COALESCE(pa.allocated_amount, 0) < i.total_amount')
+            ->count('i.id');
+
+        return [
+            'total_billed' => (string) ((clone $posted)->sum('i.total_amount') ?? '0'),
+            'payments_received' => (string) (DB::table('payment_transactions')->where('tenant_id', $tenant)->where('status', 'verified')->sum('amount') ?? '0'),
+            'unpaid_invoices' => $unpaid,
+            'partially_paid_invoices' => $partiallyPaid,
+            'pending_refunds' => (int) DB::table('refund_requests')->where('tenant_id', $tenant)->where('status', 'requested')->count(),
+            'insurance_receivables' => (string) (DB::table('insurance_claims')->where('tenant_id', $tenant)->where('status', 'submitted')->sum('amount') ?? '0'),
+            'financial_basis' => 'posted invoices minus verified payment allocations',
         ];
     }
 
