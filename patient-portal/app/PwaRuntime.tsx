@@ -17,6 +17,13 @@ export default function PwaRuntime() {
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     window.addEventListener('beforeinstallprompt', onInstall);
+    if (process.env.NODE_ENV !== 'production') {
+      void Promise.all([
+        navigator.serviceWorker?.getRegistrations().then((registrations) => Promise.all(registrations.map((registration) => registration.unregister()))),
+        caches?.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith('medicore-patient-portal-')).map((key) => caches.delete(key)))),
+      ]).catch(() => undefined);
+      return () => { window.removeEventListener('online', onOnline); window.removeEventListener('offline', onOffline); window.removeEventListener('beforeinstallprompt', onInstall); };
+    }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).then((registration) => {
         if (registration.waiting) setUpdateReady(true);

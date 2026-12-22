@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'medicore-patient-portal-v1';
+const CACHE_VERSION = 'medicore-patient-portal-v2';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const OFFLINE_URL = '/offline.html';
 const PUBLIC_ASSET = /^(\/icons\/|\/_next\/static\/)/;
