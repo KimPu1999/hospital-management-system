@@ -55,6 +55,14 @@ for app in frontend platform-admin patient-portal; do
     patient-portal) service=patient;;
   esac
   running_pid="$(pid_file_pid "$service")"
+  # A stale PID file must not hide a valid MEDICORE process that still owns
+  # the configured port. If the PID-file process no longer passes ownership
+  # checks, discard it locally and fall back to the verified port owner before
+  # considering any .next cleanup. Otherwise a restart can delete the active
+  # server's webpack cache and reproduce missing-chunk/module errors.
+  if [[ -n "$running_pid" ]] && ! pid_matches_service "$service" "$running_pid"; then
+    running_pid=''
+  fi
   [[ -n "$running_pid" ]] || running_pid="$(port_owner "$(service_port "$service")")"
   if [[ -n "$running_pid" ]] && pid_matches_service "$service" "$running_pid"; then
     echo "Keeping generated Next.js cache for $app because $service is already running (PID $running_pid)."
