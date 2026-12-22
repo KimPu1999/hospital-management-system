@@ -44,10 +44,22 @@ for app in frontend platform-admin patient-portal; do
   [[ -x "$ROOT_DIR/$app/node_modules/.bin/next" ]] || { echo "ERROR: $app dependencies are missing. Run make setup first." >&2; exit 1; }
 done
 # A production build, `next dev`, and an interrupted dev compile do not share a
-# reliable webpack chunk layout. Remove generated Next output on every managed
-# dev startup so the server cannot load a stale runtime (for example, missing
-# ./1616.js or ./571.js). This never touches source, dependencies, or data.
+# reliable webpack chunk layout. Remove generated Next output before starting
+# an app that is not already running so the server cannot load a stale runtime
+# (for example, missing ./1616.js or ./571.js). Never delete an active server's
+# cache; doing so corrupts the process it is currently serving.
 for app in frontend platform-admin patient-portal; do
+  case "$app" in
+    frontend) service=hospital;;
+    platform-admin) service=platform;;
+    patient-portal) service=patient;;
+  esac
+  running_pid="$(pid_file_pid "$service")"
+  [[ -n "$running_pid" ]] || running_pid="$(port_owner "$(service_port "$service")")"
+  if [[ -n "$running_pid" ]] && pid_matches_service "$service" "$running_pid"; then
+    echo "Keeping generated Next.js cache for $app because $service is already running (PID $running_pid)."
+    continue
+  fi
   if [[ -d "$ROOT_DIR/$app/.next" ]]; then
     echo "Removing generated Next.js cache for $app before dev startup."
     rm -rf "$ROOT_DIR/$app/.next"

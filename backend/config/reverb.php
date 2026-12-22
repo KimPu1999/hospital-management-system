@@ -31,6 +31,10 @@ return [
                 'useTLS' => env('REVERB_SCHEME', 'http') === 'https',
             ],
             'allowed_origins' => array_filter(explode(',', (string) env('REVERB_ALLOWED_ORIGINS', 'http://127.0.0.1:3000,http://127.0.0.1:3001,http://127.0.0.1:3002'))),
+            'ping_interval' => (int) env('REVERB_APP_PING_INTERVAL', 60),
+            'activity_timeout' => (int) env('REVERB_APP_ACTIVITY_TIMEOUT', 30),
+            'max_message_size' => (int) env('REVERB_APP_MAX_MESSAGE_SIZE', 10_000),
+            'max_connections' => (int) env('REVERB_APP_MAX_CONNECTIONS', 0) ?: null,
         ]],
     ],
 ];
