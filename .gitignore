@@ -4,6 +4,7 @@
 vendor/
 node_modules/
 .next/
+.next-dev/
 coverage/
 build/
 .dart_tool/

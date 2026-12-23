@@ -107,6 +107,29 @@ class PlatformAdminController
         ],'meta'=>['scope'=>'platform','source'=>'postgresql_schema_guarded_counts','request_id'=>$request->header('X-Request-ID')] ]);
     }
 
+    public function supportTickets(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        if (!Schema::hasTable('support_tickets')) return $this->error('Support ticket table is not configured.', 'SUPPORT_TICKETS_NOT_CONFIGURED', 503, $request);
+        $query = DB::table('support_tickets as t')->leftJoin('users as u', 'u.id', '=', 't.requester_user_id')->select(['t.id','t.tenant_id','t.category','t.subject','t.status','t.priority','t.created_at','t.closed_at','u.name as requester_name','u.email as requester_email']);
+        if ($request->filled('q')) { $term='%'.$request->string('q')->toString().'%'; $query->where(fn($q)=>$q->where('t.subject','ilike',$term)->orWhere('t.category','ilike',$term)->orWhere('t.status','ilike',$term)->orWhere('t.priority','ilike',$term)->orWhere('u.name','ilike',$term)->orWhere('u.email','ilike',$term)); }
+        foreach (['status','priority','category','tenant_id'] as $filter) if ($request->filled($filter)) $query->where('t.'.$filter, $request->string($filter)->toString());
+        $sort=$request->string('sort','created_at')->toString(); if (!in_array($sort,['created_at','status','priority','category'],true)) $sort='created_at';
+        return $this->rows($request, $query->orderBy('t.'.$sort, strtolower($request->string('direction','desc')->toString())==='asc'?'asc':'desc'));
+    }
+
+    public function supportTicket(Request $request, string $id): JsonResponse
+    {
+        if (!$this->authorized($request)) return $this->forbidden($request);
+        if (!Schema::hasTable('support_tickets')) return $this->error('Support ticket table is not configured.', 'SUPPORT_TICKETS_NOT_CONFIGURED', 503, $request);
+        $ticket=DB::table('support_tickets as t')->leftJoin('users as u','u.id','=','t.requester_user_id')->where('t.id',$id)->first(['t.id','t.tenant_id','t.category','t.subject','t.status','t.priority','t.created_at','t.closed_at','u.name as requester_name','u.email as requester_email']);
+        if (!$ticket) return $this->error('Support ticket not found.','SUPPORT_TICKET_NOT_FOUND',404,$request);
+        $messages=Schema::hasTable('support_ticket_messages') ? DB::table('support_ticket_messages')->where('ticket_id',$id)->orderBy('created_at')->get(['id','visibility','body','created_at'])->map(fn($message)=>['id'=>$message->id,'visibility'=>$message->visibility,'body'=>$message->body,'created_at'=>$message->created_at]) : collect();
+        $history=Schema::hasTable('patient_support_ticket_status_history') ? DB::table('patient_support_ticket_status_history')->where('ticket_id',$id)->orderBy('created_at')->get(['id','previous_status','new_status','reason','created_at']) : collect();
+        $audit=Schema::hasTable('audit_logs') ? DB::table('audit_logs')->where('resource_id',$id)->orderByDesc('created_at')->limit(50)->get(['id','actor_id','action','created_at']) : collect();
+        return response()->json(['success'=>true,'data'=>['ticket'=>$ticket,'messages'=>$messages,'history'=>$history,'audit'=>$audit,'capabilities'=>['assignment'=>false,'status_change'=>false,'reply'=>false,'internal_note'=>false,'attachments'=>false]],'meta'=>['scope'=>'platform','request_id'=>$request->header('X-Request-ID')]]);
+    }
+
     public function systemOverview(Request $request): JsonResponse
     {
         if (!$this->authorized($request)) return $this->forbidden($request);
@@ -140,11 +163,15 @@ class PlatformAdminController
             ['id'=>'reverb','name'=>'Laravel Reverb','type'=>'realtime','criticality'=>'optional','status'=>'not_verified','reason'=>'No WebSocket handshake or synthetic event probe was executed.'],
             ['id'=>'storage','name'=>'Private storage','type'=>'object-storage','criticality'=>'optional','status'=>'not_verified','driver'=>(string)config('filesystems.default','unknown'),'reason'=>'No isolated storage probe was executed.'],
         ];
+        $history = Schema::hasTable('service_health_snapshots')
+            ? DB::table('service_health_snapshots')->orderByDesc('checked_at')->limit(20)->get(['service','status','latency_ms','checked_at'])
+            : collect();
         $critical = collect($services)->where('criticality','required')->pluck('status');
         $overall = $critical->contains('unavailable') ? 'unavailable' : ($critical->contains(fn($status)=>in_array($status,['not_configured','not_verified','stale'],true)) ? 'degraded' : 'healthy');
         return response()->json(['success'=>true,'data'=>[
             'status'=>$overall,
             'services'=>$services,
+            'history'=>$history,
             'host'=>$host,
             'dependencies'=>['alerts'=>['status'=>'not_configured','reason'=>'No alert evaluator is configured.'],'incidents'=>['status'=>'not_configured','reason'=>'No incident workflow is configured.'],'backups'=>['status'=>'not_verified','reason'=>'Backup metadata exists, but no verified backup observation is available.']],
             'freshness'=>['status'=>'live_probe','observed_at'=>now()->toISOString(),'max_age_seconds'=>0],
@@ -409,25 +436,44 @@ class PlatformAdminController
     public function analyticsOverview(Request $request): JsonResponse
     {
         if (!$this->authorized($request)) return $this->forbidden($request);
+        $filters = $request->validate(['tenant_id'=>'nullable|uuid', 'hospital_id'=>'nullable|uuid', 'branch_id'=>'nullable|uuid']);
         $now=CarbonImmutable::now('UTC');
         try { $from=$request->filled('from') ? CarbonImmutable::parse($request->string('from')->toString())->utc() : $now->subDays(29)->startOfDay(); $to=$request->filled('to') ? CarbonImmutable::parse($request->string('to')->toString())->utc() : $now->endOfDay(); }
         catch (\Throwable) { return $this->error('Analytics dates must be valid ISO-8601 values.','INVALID_ANALYTICS_DATE',422,$request); }
         if ($from->greaterThan($to)) return $this->error('Analytics start date must not be after the end date.','INVALID_ANALYTICS_RANGE',422,$request);
         if ($from->diffInDays($to) > 366) return $this->error('Analytics date range cannot exceed 366 days.','ANALYTICS_RANGE_TOO_LARGE',422,$request);
-        $metric = function(string $table, string $label, ?string $href=null) use ($from,$to): array {
+        $scope = function ($query, string $table, array $columns) use ($filters): void {
+            if (!empty($filters['tenant_id'])) {
+                if (in_array('tenant_id', $columns, true)) $query->where($table.'.tenant_id', $filters['tenant_id']);
+                elseif ($table === 'users' && Schema::hasTable('user_tenant_memberships')) $query->whereExists(fn($sub)=>$sub->select(DB::raw(1))->from('user_tenant_memberships as m')->whereColumn('m.user_id', $table.'.id')->where('m.tenant_id', $filters['tenant_id']));
+            }
+            if (!empty($filters['hospital_id'])) {
+                if (in_array('hospital_id', $columns, true)) $query->where($table.'.hospital_id', $filters['hospital_id']);
+                elseif ($table === 'hospitals') $query->where($table.'.id', $filters['hospital_id']);
+                elseif ($table === 'users' && Schema::hasTable('user_role_assignments')) $query->whereExists(fn($sub)=>$sub->select(DB::raw(1))->from('user_role_assignments as a')->whereColumn('a.user_id', $table.'.id')->where('a.hospital_id', $filters['hospital_id']));
+            }
+            if (!empty($filters['branch_id'])) {
+                if (in_array('branch_id', $columns, true)) $query->where($table.'.branch_id', $filters['branch_id']);
+                elseif ($table === 'branches') $query->where($table.'.id', $filters['branch_id']);
+                elseif ($table === 'users' && Schema::hasTable('user_role_assignments')) $query->whereExists(fn($sub)=>$sub->select(DB::raw(1))->from('user_role_assignments as a')->whereColumn('a.user_id', $table.'.id')->where('a.branch_id', $filters['branch_id']));
+            }
+        };
+        $metric = function(string $table, string $label, ?string $href=null) use ($from,$to,$scope): array {
             if (!Schema::hasTable($table)) return ['status'=>'not_available','label'=>$label,'reason'=>'Source table '.$table.' is not configured.'];
-            $query=DB::table($table); $columns=Schema::getColumnListing($table); $total=(int)$query->count();
-            $created=(int)DB::table($table)->where('created_at','>=',$from)->where('created_at','<=',$to)->count();
-            $active=null; if(in_array('is_active',$columns,true)) $active=(int)DB::table($table)->where('is_active',true)->count(); else if(in_array('status',$columns,true)) $active=(int)DB::table($table)->where('status','active')->count();
+            $columns=Schema::getColumnListing($table); $query=DB::table($table); $scope($query,$table,$columns); $total=(int)$query->count();
+            $createdQuery=DB::table($table)->where('created_at','>=',$from)->where('created_at','<=',$to); $scope($createdQuery,$table,$columns); $created=(int)$createdQuery->count();
+            $active=null; if(in_array('is_active',$columns,true)) { $activeQuery=DB::table($table)->where('is_active',true); $scope($activeQuery,$table,$columns); $active=(int)$activeQuery->count(); } elseif(in_array('status',$columns,true)) { $activeQuery=DB::table($table)->where('status','active'); $scope($activeQuery,$table,$columns); $active=(int)$activeQuery->count(); }
             return array_filter(['status'=>'available','label'=>$label,'total'=>$total,'created_in_period'=>$created,'active'=>$active,'href'=>$href],fn($v)=>$v!==null);
         };
-        $statusMetric=function(string $table,string $label) use ($from,$to): array { if(!Schema::hasTable($table)) return ['status'=>'not_available','label'=>$label,'reason'=>'Source table '.$table.' is not configured.']; $columns=Schema::getColumnListing($table); if(!in_array('status',$columns,true)) return ['status'=>'not_available','label'=>$label,'reason'=>'Source table '.$table.' has no authoritative status column.']; return ['status'=>'available','label'=>$label,'by_status'=>DB::table($table)->select('status',DB::raw('count(*) as count'))->groupBy('status')->pluck('count','status'),'created_in_period'=>(int)DB::table($table)->whereBetween('created_at',[$from,$to])->count()]; };
-        $trend=function(string $table) use($from,$to): array { if(!Schema::hasTable($table)) return []; $rows=[]; for($day=$from->startOfDay();$day->lte($to);$day=$day->addDay()){ $next=$day->addDay(); $rows[]=['date'=>$day->toDateString(),'created'=>(int)DB::table($table)->where('created_at','>=',$day)->where('created_at','<',$next)->count()]; } return $rows; };
+        $statusMetric=function(string $table,string $label) use ($from,$to,$scope): array { if(!Schema::hasTable($table)) return ['status'=>'not_available','label'=>$label,'reason'=>'Source table '.$table.' is not configured.']; $columns=Schema::getColumnListing($table); if(!in_array('status',$columns,true)) return ['status'=>'not_available','label'=>$label,'reason'=>'Source table '.$table.' has no authoritative status column.']; $query=DB::table($table); $scope($query,$table,$columns); $createdQuery=DB::table($table)->whereBetween('created_at',[$from,$to]); $scope($createdQuery,$table,$columns); return ['status'=>'available','label'=>$label,'by_status'=>$query->select('status',DB::raw('count(*) as count'))->groupBy('status')->pluck('count','status'),'created_in_period'=>(int)$createdQuery->count()]; };
+        $trend=function(string $table) use($from,$to,$scope): array { if(!Schema::hasTable($table)) return []; $columns=Schema::getColumnListing($table); $rows=[]; for($day=$from->startOfDay();$day->lte($to);$day=$day->addDay()){ $next=$day->addDay(); $query=DB::table($table)->where('created_at','>=',$day)->where('created_at','<',$next); $scope($query,$table,$columns); $rows[]=['date'=>$day->toDateString(),'created'=>(int)$query->count()]; } return $rows; };
         $onboarding=$statusMetric('tenant_applications','Onboarding applications');
-        $subscription=Schema::hasTable('tenant_subscriptions') ? ['status'=>'available','label'=>'Tenant subscriptions','by_status'=>DB::table('tenant_subscriptions')->select('status',DB::raw('count(*) as count'))->groupBy('status')->pluck('count','status')] : ['status'=>'not_available','label'=>'Tenant subscriptions','reason'=>'No authoritative SaaS subscription table is configured.'];
+        $subscriptionQuery = Schema::hasTable('tenant_subscriptions') ? DB::table('tenant_subscriptions') : null;
+        if ($subscriptionQuery) $scope($subscriptionQuery, 'tenant_subscriptions', Schema::getColumnListing('tenant_subscriptions'));
+        $subscription=$subscriptionQuery ? ['status'=>'available','label'=>'Tenant subscriptions','by_status'=>$subscriptionQuery->select('status',DB::raw('count(*) as count'))->groupBy('status')->pluck('count','status')] : ['status'=>'not_available','label'=>'Tenant subscriptions','reason'=>'No authoritative SaaS subscription table is configured.'];
         $financial=['status'=>'not_available','reason'=>'No platform SaaS invoice/payment ledger with approved recurring-revenue definitions is configured.'];
         $usage=['status'=>'not_available','reason'=>'No privacy-preserving approved user/module activity telemetry is configured.'];
-        return response()->json(['success'=>true,'data'=>['metrics'=>['organizations'=>$metric('organizations','Organizations','/organizations'),'tenants'=>$metric('tenants','Tenants','/tenants'),'hospitals'=>$metric('hospitals','Hospitals','/hospitals'),'branches'=>$metric('branches','Branches','/branches'),'departments'=>$metric('departments','Departments','/departments'),'users'=>$metric('users','Users','/users'),'onboarding'=>$onboarding,'subscriptions'=>$subscription,'saas_financials'=>$financial,'usage'=>$usage,'support'=>['status'=>'not_available','reason'=>'Support ticket analytics source is not configured.'],'system_health'=>['status'=>'not_verified','reason'=>'Historical monitoring telemetry is not configured.']], 'trends'=>['tenants'=>$trend('tenants'),'hospitals'=>$trend('hospitals')], 'definitions'=>['total'=>'Current row count in the authoritative source table.','active'=>'Rows with is_active=true or status=active where the source defines that field.','created_in_period'=>'Rows whose created_at falls inside the selected UTC half-open reporting interval.','saas_financials'=>'SaaS recurring revenue, invoices and collections are separate from hospital patient billing and unavailable here.'], 'data_freshness'=>['status'=>'complete_for_available_metrics','generated_at'=>now()->toISOString(),'source_cutoff'=>now()->toISOString(),'timezone'=>'UTC']], 'meta'=>['scope'=>'platform','from'=>$from->toISOString(),'to'=>$to->toISOString(),'timezone'=>'UTC','request_id'=>$request->header('X-Request-ID')] ]);
+        return response()->json(['success'=>true,'data'=>['metrics'=>['organizations'=>$metric('organizations','Organizations','/organizations'),'tenants'=>$metric('tenants','Tenants','/tenants'),'hospitals'=>$metric('hospitals','Hospitals','/hospitals'),'branches'=>$metric('branches','Branches','/branches'),'departments'=>$metric('departments','Departments','/departments'),'users'=>$metric('users','Users','/users'),'patients'=>$metric('patients','Patients','/patients'),'appointments'=>$metric('appointments','Appointments','/appointments'),'onboarding'=>$onboarding,'subscriptions'=>$subscription,'saas_financials'=>$financial,'usage'=>$usage,'support'=>['status'=>'not_available','reason'=>'Support ticket analytics source is not configured.'],'system_health'=>['status'=>'not_verified','reason'=>'Historical monitoring telemetry is not configured.']], 'trends'=>['tenants'=>$trend('tenants'),'hospitals'=>$trend('hospitals')], 'definitions'=>['total'=>'Current row count in the authoritative source table.','active'=>'Rows with is_active=true or status=active where the source defines that field.','created_in_period'=>'Rows whose status or is_active field defines active state.','saas_financials'=>'SaaS recurring revenue, invoices and collections are separate from hospital patient billing and unavailable here.'], 'data_freshness'=>['status'=>'complete_for_available_metrics','generated_at'=>now()->toISOString(),'source_cutoff'=>now()->toISOString(),'timezone'=>'UTC']], 'meta'=>['scope'=>'platform','filters'=>$filters,'from'=>$from->toISOString(),'to'=>$to->toISOString(),'timezone'=>'UTC','request_id'=>$request->header('X-Request-ID')] ]);
     }
 
     public function userDirectory(Request $request): JsonResponse

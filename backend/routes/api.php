@@ -78,6 +78,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/platform/identity/overview', [PlatformAdminController::class, 'identityOverview']);
         Route::get('/platform/analytics/overview', [PlatformAdminController::class, 'analyticsOverview']);
         Route::get('/platform/support/overview', [PlatformAdminController::class, 'supportOverview']);
+        Route::get('/platform/support/tickets', [PlatformAdminController::class, 'supportTickets']);
+        Route::get('/platform/support/tickets/{id}', [PlatformAdminController::class, 'supportTicket'])->whereUuid('id');
         Route::get('/platform/system/overview', [PlatformAdminController::class, 'systemOverview']);
         Route::get('/platform/security/overview', [PlatformAdminController::class, 'securityOverview']);
         Route::get('/platform/settings/overview', [PlatformAdminController::class, 'settingsOverview']);

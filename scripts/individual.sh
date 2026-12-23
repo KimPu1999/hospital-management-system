@@ -9,6 +9,9 @@ case "$service:$action" in
   redis:start) exec bash "$ROOT_DIR/scripts/redis.sh" start;; redis:stop) exec bash "$ROOT_DIR/scripts/redis.sh" stop;; redis:status) exec bash "$ROOT_DIR/scripts/redis.sh" status;;
   minio:start) exec bash "$ROOT_DIR/scripts/minio.sh" start;; minio:stop) exec bash "$ROOT_DIR/scripts/minio.sh" stop;; minio:status) exec bash "$ROOT_DIR/scripts/minio.sh" status;;
 esac
+case "$action" in
+  stop) stop_managed_service "$service"; exit 0;;
+esac
 case "$service" in
   api) [[ -f "$ROOT_DIR/backend/vendor/autoload.php" ]] || { echo "ERROR: backend/vendor/autoload.php is missing; run make install." >&2; exit 1; }; require_free_port api "$API_PORT"; start_managed api "$ROOT_DIR" "$(log_file api)" php -S "${API_HOST}:${API_PORT}" -t backend/public;;
   hospital|platform|patient) app="$ROOT_DIR/frontend"; [[ "$service" == platform ]] && app="$ROOT_DIR/platform-admin"; [[ "$service" == patient ]] && app="$ROOT_DIR/patient-portal"; port="$(service_port "$service")"; [[ -x "$app/node_modules/.bin/next" ]] || { echo "ERROR: $app dependencies are missing; run make install." >&2; exit 1; }; require_free_port "$service" "$port"; start_managed "$service" "$app" "$(log_file "$service")" npm run dev -- --hostname 127.0.0.1 -p "$port";;
