@@ -63,10 +63,13 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     let response: Response | undefined;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-      try { response = await fetch(url, { ...init, headers, credentials: 'include', signal: controller.signal }); break; }
+      try { response = await fetch(url, { ...init, headers, credentials: 'include', redirect: 'manual', signal: controller.signal }); break; }
       catch (error) { if (attempt === maxAttempts) throw error; await new Promise((resolve) => setTimeout(resolve, 250)); }
     }
     if (!response) throw new Error('No response received');
+    if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
+      throw new ApiError('Your secure patient session is no longer active. Please sign in again.', 401, 'UNAUTHENTICATED');
+    }
     const contentType = response.headers.get('content-type') ?? '';
     const body: unknown = contentType.includes('application/json') ? await response.json().catch(() => null) : await response.text().catch(() => '');
     if (!response.ok) {

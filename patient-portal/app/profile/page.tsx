@@ -1,2 +1,3 @@
-import PortalFoundationPage from '../../components/PortalFoundationPage';
-export default function Profile() { return <PortalFoundationPage title="My profile" description="Review your verified patient account and identity-link status." />; }
+import PatientProfilePage from '../../components/PatientProfilePage';
+export const dynamic = 'force-dynamic';
+export default function Profile() { return <PatientProfilePage />; }

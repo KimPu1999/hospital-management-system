@@ -28,6 +28,10 @@ const securityHeaders = [
 ];
 
 const nextConfig = {
+  // Keep development output separate from production builds. Sharing `.next`
+  // between `next dev` and `next build` can leave webpack pointing at missing
+  // chunks and manifests.
+  distDir: process.env.NODE_ENV === 'development' ? '.next-dev' : '.next',
   outputFileTracingRoot: path.join(process.cwd()),
   async headers() { return [{ source: '/(.*)', headers: securityHeaders }]; },
   async rewrites() {

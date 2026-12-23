@@ -1,2 +1,3 @@
-import PortalFoundationPage from '../../components/PortalFoundationPage';
-export default function Family() { return <PortalFoundationPage title="Family and dependents" description="Authorized dependent and delegate access will appear here." />; }
+import PatientFamilyPage from '../../components/PatientFamilyPage';
+export const dynamic = 'force-dynamic';
+export default function Family() { return <PatientFamilyPage />; }

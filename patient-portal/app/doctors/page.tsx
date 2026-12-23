@@ -1,2 +1,2 @@
-import PortalFoundationPage from '../../components/PortalFoundationPage';
-export default function Doctors() { return <PortalFoundationPage title="Find a doctor" description="Published doctor directory foundation." />; }
+import DirectoryPage from '../../components/DirectoryPage';
+export default function Doctors() { return <DirectoryPage mode="doctors" />; }

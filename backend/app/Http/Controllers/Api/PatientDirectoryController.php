@@ -52,6 +52,34 @@ final class PatientDirectoryController
         ]);
     }
 
+    public function doctors(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'query' => ['nullable', 'string', 'max:120'],
+            'hospital_id' => ['nullable', 'uuid'],
+            'branch_id' => ['nullable', 'uuid'],
+            'specialty_id' => ['nullable', 'uuid'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
+        ]);
+        $query = $this->doctorQuery($request);
+        if (! empty($data['query'])) {
+            $like = '%'.trim($data['query']).'%';
+            $query->where(fn ($builder) => $builder->where('p.english_full_name', 'ilike', $like)->orWhere('p.myanmar_full_name', 'ilike', $like)->orWhere('p.doctor_code', 'ilike', $like));
+        }
+        if (! empty($data['hospital_id'])) $query->where('p.primary_hospital_id', $data['hospital_id']);
+        if (! empty($data['branch_id'])) $query->whereExists(fn ($sub) => $sub->select(DB::raw(1))->from('practitioner_schedules as ps')->whereColumn('ps.practitioner_id', 'p.id')->where('ps.branch_id', $data['branch_id'])->where('ps.status', 'active'));
+        if (! empty($data['specialty_id'])) $query->whereExists(fn ($sub) => $sub->select(DB::raw(1))->from('practitioner_specialties as ps')->whereColumn('ps.practitioner_id', 'p.id')->where('ps.specialty_id', $data['specialty_id'])->where('ps.verification_status', 'verified'));
+        $rows = $query->orderBy('p.english_full_name')->orderBy('p.id')->paginate($data['per_page'] ?? 20);
+        return $this->ok($request, ['doctors' => collect($rows->items())->map(fn (object $row): array => $this->doctorResource($row))->values(), 'pagination' => $this->pagination($rows), 'filters' => $data]);
+    }
+
+    public function showDoctor(Request $request, string $doctorId): JsonResponse
+    {
+        $row = $this->doctorQuery($request)->where('p.id', $doctorId)->first();
+        if (! $row) return $this->error($request, 'Published doctor directory entry was not found.', 'DIRECTORY_NOT_FOUND', 404);
+        return $this->ok($request, ['doctor' => $this->doctorResource($row, true)]);
+    }
+
     public function showHospital(Request $request, string $hospitalId): JsonResponse
     {
         $row = $this->hospitalQuery($request)->where('h.id', $hospitalId)->first();
@@ -187,6 +215,18 @@ final class PatientDirectoryController
         return DB::table('hospitals as h')->join('directory_publications as dp', function ($join): void { $join->on('dp.entity_id', '=', 'h.id')->where('dp.entity_type', 'hospital')->where('dp.status', 'published'); })->join('tenants as t', function ($join): void { $join->on('t.id', '=', 'h.tenant_id')->where('t.is_active', true); })->leftJoin('organizations as o', 'o.id', '=', 'h.organization_id')->select(['h.id', 'h.tenant_id', 'h.name', 'h.code', 'h.organization_id', 'o.name as organization_name', 'dp.payload', 'dp.verified_at', 'dp.published_at', 'dp.updated_at']);
     }
 
+    private function doctorQuery(Request $request)
+    {
+        return DB::table('practitioners as p')
+            ->join('directory_publications as dp', function ($join): void { $join->on('dp.entity_id', '=', 'p.id')->where('dp.entity_type', 'doctor')->where('dp.status', 'published'); })
+            ->join('hospitals as h', 'h.id', '=', 'p.primary_hospital_id')
+            ->join('directory_publications as hp', function ($join): void { $join->on('hp.entity_id', '=', 'h.id')->where('hp.entity_type', 'hospital')->where('hp.status', 'published'); })
+            ->join('tenants as t', function ($join): void { $join->on('t.id', '=', 'p.tenant_id')->where('t.is_active', true); })
+            ->leftJoin('departments as d', 'd.id', '=', 'p.primary_department_id')
+            ->where('p.status', 'active')
+            ->select(['p.id', 'p.tenant_id', 'p.doctor_code', 'p.professional_title', 'p.english_full_name', 'p.myanmar_full_name', 'p.biography', 'p.primary_hospital_id', 'p.primary_department_id', 'h.name as hospital_name', 'd.name as department_name', 'dp.payload', 'dp.verified_at', 'dp.published_at']);
+    }
+
     private function branchQuery()
     {
         return DB::table('branches as b')->join('hospitals as h', 'h.id', '=', 'b.hospital_id')->join('directory_publications as hdp', function ($join): void { $join->on('hdp.entity_id', '=', 'h.id')->where('hdp.entity_type', 'hospital')->where('hdp.status', 'published'); })->join('directory_publications as dp', function ($join): void { $join->on('dp.entity_id', '=', 'b.id')->where('dp.entity_type', 'branch')->where('dp.status', 'published'); })->join('tenants as t', function ($join): void { $join->on('t.id', '=', 'b.tenant_id')->where('t.is_active', true); })->select(['b.id', 'b.tenant_id', 'b.hospital_id', 'b.name', 'b.code', 'dp.payload', 'dp.verified_at', 'dp.published_at', 'dp.updated_at']);
@@ -240,6 +280,15 @@ final class PatientDirectoryController
     {
         $payload = $this->safePayload($row->payload ?? null);
         return ['id' => (string) $row->id, 'name' => $row->name, 'name_my' => $payload['name_my'] ?? null, 'code' => $row->code, 'type' => $payload['hospital_type'] ?? null, 'organization' => $row->organization_name, 'description' => $payload['description'] ?? null, 'locality' => $payload['locality'] ?? null, 'city' => $payload['city'] ?? null, 'address' => $this->address($payload['address'] ?? null), 'branding' => ['logo_url' => $this->safeUrl($payload['logo_url'] ?? null), 'cover_url' => $this->safeUrl($payload['cover_url'] ?? null)], 'contacts' => $this->contactsData($payload['contacts'] ?? []), 'schedule' => $this->scheduleData($payload['schedule'] ?? null), 'emergency' => $this->emergencyData($payload), 'verified_at' => $row->verified_at, 'published_at' => $row->published_at, 'favorite' => false];
+    }
+
+    private function doctorResource(object $row, bool $detail = false): array
+    {
+        $payload = $this->safePayload($row->payload ?? null);
+        $specialties = DB::table('practitioner_specialties as ps')->join('medical_specialties as s', 's.id', '=', 'ps.specialty_id')->where('ps.practitioner_id', $row->id)->where('ps.verification_status', 'verified')->orderByDesc('ps.is_primary')->orderBy('s.english_name')->get(['s.id', 's.english_name', 's.myanmar_name'])->map(fn (object $specialty): array => ['id' => (string) $specialty->id, 'name' => $specialty->english_name, 'name_my' => $specialty->myanmar_name])->values()->all();
+        $resource = ['id' => (string) $row->id, 'doctor_code' => $row->doctor_code, 'title' => $row->professional_title, 'name' => $row->english_full_name ?: $row->myanmar_full_name, 'name_my' => $row->myanmar_full_name, 'biography' => $row->biography, 'hospital' => ['id' => (string) $row->primary_hospital_id, 'name' => $row->hospital_name], 'department' => $row->department_name, 'specialties' => $specialties, 'consultation_types' => $payload['consultation_types'] ?? [], 'fee' => $payload['fee'] ?? null, 'availability' => 'schedule_not_published', 'verified_at' => $row->verified_at, 'published_at' => $row->published_at];
+        if ($detail) $resource['schedule'] = [];
+        return $resource;
     }
 
     private function branchResource(object $row): array

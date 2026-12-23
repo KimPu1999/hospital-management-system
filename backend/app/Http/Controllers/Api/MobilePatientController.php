@@ -137,6 +137,24 @@ final class MobilePatientController
         return response()->json(['success' => true, 'data' => ['contexts' => $this->contextList($request->user())], 'meta' => ['request_id' => $request->header('X-Request-ID')]]);
     }
 
+    public function family(Request $request): JsonResponse
+    {
+        $context = $this->activeContext($request);
+        if (! $context) return $this->error('A verified, active patient portal identity is required.', 'PATIENT_PORTAL_FORBIDDEN', 403, $request);
+        $account = $this->account($request);
+        $patientIds = $context['patient_ids'];
+        $relations = DB::table('patient_relationships as r')->join('patients as p', 'p.id', '=', 'r.related_patient_id')->leftJoin('patient_names as n', function ($join): void { $join->on('n.patient_id', '=', 'p.id')->where('n.is_current', true); })->whereIn('r.patient_id', $patientIds)->where('r.status', 'active')->where(function ($query): void { $query->whereNull('r.ends_on')->orWhere('r.ends_on', '>=', now()->toDateString()); })->get(['r.patient_id as source_patient_id', 'r.related_patient_id as patient_id', 'r.relationship_type', 'r.status', 'r.starts_on', 'r.ends_on', 'p.status as patient_status', 'n.preferred_name', 'n.english_full_name', 'n.myanmar_full_name']);
+        $guardians = DB::table('patient_guardians')->where(function ($query) use ($patientIds, $request): void { $query->whereIn('patient_id', $patientIds)->orWhere('guardian_user_id', $request->user()->getAuthIdentifier())->orWhereIn('guardian_patient_id', $patientIds); })->where('verification_status', 'verified')->where(function ($query): void { $query->whereNull('ends_on')->orWhere('ends_on', '>=', now()->toDateString()); })->get(['id', 'patient_id', 'guardian_user_id', 'guardian_patient_id', 'relationship_type', 'legal_authority', 'verification_status', 'access_scope', 'starts_on', 'ends_on', 'approved_at']);
+        $relatedIds = $relations->pluck('patient_id')->merge($guardians->pluck('patient_id'))->unique()->values();
+        $linkedIds = DB::table('patient_account_links')->whereIn('patient_id', $relatedIds->all())->where('verification_status', 'verified')->where('is_active', true)->pluck('patient_id')->map(fn ($id) => (string) $id)->all();
+        $members = $relations->map(fn ($row): array => ['patient_id' => (string) $row->patient_id, 'source_patient_id' => (string) $row->source_patient_id, 'name' => $row->preferred_name ?: $row->english_full_name ?: $row->myanmar_full_name ?: 'Authorized family member', 'relationship' => $row->relationship_type, 'relationship_status' => $row->status, 'patient_status' => $row->patient_status, 'account_link_status' => in_array((string) $row->patient_id, $linkedIds, true) ? 'linked' : 'not_linked', 'starts_on' => $row->starts_on, 'ends_on' => $row->ends_on, 'permissions' => ['profile' => false, 'appointments' => false, 'medical_records' => false, 'prescriptions' => false, 'results' => false, 'billing' => false, 'source' => 'No delegate grant was returned for this relationship.']])->values();
+        $guardianRows = $guardians->map(fn ($row): array => ['id' => (string) $row->id, 'patient_id' => (string) $row->patient_id, 'relationship' => $row->relationship_type, 'legal_authority' => $row->legal_authority, 'verification_status' => $row->verification_status, 'access_scope' => is_string($row->access_scope) ? json_decode($row->access_scope, true) : $row->access_scope, 'starts_on' => $row->starts_on, 'ends_on' => $row->ends_on, 'approved_at' => $row->approved_at]);
+        $grants = DB::table('patient_delegate_access_grants as g')->join('patient_account_links as l', 'l.id', '=', 'g.patient_link_id')->where('g.delegate_account_id', $account->id)->where('g.status', 'active')->whereNull('g.revoked_at')->where(function ($query): void { $query->whereNull('g.starts_at')->orWhere('g.starts_at', '<=', now()); })->where(function ($query): void { $query->whereNull('g.ends_at')->orWhere('g.ends_at', '>=', now()); })->get(['g.id', 'l.patient_id', 'g.scope', 'g.status', 'g.starts_at', 'g.ends_at']);
+        $invitations = DB::table('patient_delegate_invitations')->where('portal_account_id', $account->id)->where('status', 'pending')->where('expires_at', '>', now())->get(['id', 'invitee_reference', 'relationship', 'status', 'expires_at', 'created_at']);
+        $history = DB::table('patient_portal_access_events')->where('portal_account_id', $account->id)->whereIn('action', ['family.linked', 'family.unlinked', 'family.permissions.updated', 'delegate.invited', 'delegate.accepted', 'delegate.revoked'])->orderByDesc('created_at')->limit(50)->get(['action', 'resource_type', 'created_at']);
+        return response()->json(['success' => true, 'data' => ['members' => $members, 'guardian_relationships' => $guardianRows, 'delegate_grants' => $grants->map(fn ($grant): array => ['id' => (string) $grant->id, 'patient_id' => (string) $grant->patient_id, 'permissions' => is_string($grant->scope) ? json_decode($grant->scope, true) : $grant->scope, 'status' => $grant->status, 'starts_at' => $grant->starts_at, 'ends_at' => $grant->ends_at])->values(), 'pending_invitations' => $invitations, 'history' => $history, 'capabilities' => ['add_link' => false, 'accept_decline' => false, 'permission_update' => false, 'revoke_unlink' => false, 'reason' => 'Family linking and delegate workflow is not configured for patient portal changes. No relationship or permission record can be changed here.']], 'meta' => ['request_id' => $request->header('X-Request-ID')]]);
+    }
+
     public function hospitalContexts(Request $request): JsonResponse
     {
         $context = $this->activeContext($request);
@@ -162,9 +180,20 @@ final class MobilePatientController
             $join->on('n.patient_id', '=', 'p.id')->where('n.is_current', true);
         })->whereIn('p.id', $context['patient_ids'])->get(['p.id', 'p.canonical_mrn', 'p.status', 'n.preferred_name', 'n.english_full_name', 'n.myanmar_full_name']);
 
+        $demographics = DB::table('patient_demographics')->whereIn('patient_id', $context['patient_ids'])->get(['patient_id', 'date_of_birth', 'birth_date_precision', 'sex_at_birth', 'gender_identity', 'nationality'])->keyBy('patient_id');
+        $contacts = DB::table('patient_contacts')->whereIn('patient_id', $context['patient_ids'])->whereIn('verification_status', ['verified', 'confirmed'])->orderByDesc('is_primary')->get(['patient_id', 'contact_type', 'value_original', 'verification_status', 'is_primary'])->groupBy('patient_id');
+        $addresses = DB::table('patient_addresses')->whereIn('patient_id', $context['patient_ids'])->where('is_current', true)->orderByDesc('created_at')->get(['patient_id', 'address_type', 'country', 'region', 'district', 'township', 'ward_or_village', 'address_line', 'postal_code'])->groupBy('patient_id');
+        $emergencyContacts = DB::table('patient_emergency_contacts')->whereIn('patient_id', $context['patient_ids'])->orderBy('priority')->get(['patient_id', 'name', 'relationship', 'phone', 'alternative_phone', 'preferred_language', 'priority'])->groupBy('patient_id');
+        $guardians = DB::table('patient_guardians')->whereIn('patient_id', $context['patient_ids'])->where('verification_status', 'verified')->get(['patient_id', 'relationship_type', 'legal_authority', 'verification_status', 'access_scope', 'starts_on', 'ends_on'])->groupBy('patient_id');
+        $profiles = $patients->map(function ($patient) use ($demographics, $contacts, $addresses, $emergencyContacts, $guardians): array {
+            $id = (string) $patient->id;
+            return ['id' => $id, 'mrn' => $patient->canonical_mrn, 'status' => $patient->status, 'name' => ['preferred' => $patient->preferred_name, 'english' => $patient->english_full_name, 'myanmar' => $patient->myanmar_full_name], 'demographics' => $demographics->get($id), 'verified_contacts' => $contacts->get($id, collect())->values(), 'addresses' => $addresses->get($id, collect())->values(), 'emergency_contacts' => $emergencyContacts->get($id, collect())->values(), 'verified_guardian_relationships' => $guardians->get($id, collect())->values(), 'photo' => ['available' => false, 'reason' => 'Secure patient photo delivery is not configured for the portal.']];
+        })->values();
+
         return response()->json(['success' => true, 'data' => [
             'user' => $this->userResource($request->user()),
             'patients' => $patients,
+            'profiles' => $profiles,
             'context' => $context,
         ], 'meta' => ['request_id' => $request->header('X-Request-ID')]]);
     }

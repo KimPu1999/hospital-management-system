@@ -123,6 +123,8 @@ Route::prefix('v1')->group(function () {
     Route::get('/directory/departments/{departmentId}', [PatientDirectoryController::class, 'showDepartment'])->whereUuid('departmentId');
     Route::get('/directory/specialties', [PatientDirectoryController::class, 'specialties']);
     Route::get('/directory/services', [PatientDirectoryController::class, 'services']);
+    Route::get('/directory/doctors', [PatientDirectoryController::class, 'doctors']);
+    Route::get('/directory/doctors/{doctorId}', [PatientDirectoryController::class, 'showDoctor'])->whereUuid('doctorId');
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::post('/mobile/auth/logout', [MobilePatientController::class, 'logout']);
         Route::get('/mobile/auth/me', [MobilePatientController::class, 'me']);
@@ -130,6 +132,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/mobile/security/sessions', [MobilePatientController::class, 'sessions']);
         Route::delete('/mobile/security/sessions/{id}', [MobilePatientController::class, 'revokeSession'])->whereUuid('id');
         Route::get('/patient/contexts', [MobilePatientController::class, 'contexts']);
+        Route::get('/patient/family', [MobilePatientController::class, 'family']);
         Route::get('/patient/hospital-contexts', [MobilePatientController::class, 'hospitalContexts']);
         Route::get('/patient/profile/summary', [MobilePatientController::class, 'profileSummary']);
         Route::get('/patient/digital-id', [MobilePatientController::class, 'digitalId']);
