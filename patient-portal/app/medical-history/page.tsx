@@ -1,2 +1,2 @@
-import HealthRecordsPage from '../../components/HealthRecordsPage';
-export default function MedicalHistory() { return <HealthRecordsPage />; }
+import PatientMedicalHistoryPage from '../../components/PatientMedicalHistoryPage';
+export default function MedicalHistory() { return <PatientMedicalHistoryPage />; }

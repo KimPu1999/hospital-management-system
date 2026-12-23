@@ -1,3 +1,3 @@
-import PatientHealthPage from '../../components/PatientHealthPage';
+import PatientHealthOverviewPage from '../../components/PatientHealthOverviewPage';
 export const dynamic='force-dynamic';
-export default function Health(){return <PatientHealthPage/>}
+export default function Health(){return <PatientHealthOverviewPage/>}
