@@ -83,6 +83,16 @@ class ProvisionDevelopmentAccounts extends Command
                         $user = User::forceCreate(['id' => (string) Str::uuid(), 'name' => $spec['name'], 'email' => strtolower($email), 'password' => Hash::make($password), 'is_active' => true, 'status' => 'active', 'email_verified_at' => now()]);
                         $created[] = $key;
                     }
+                    // Configured development accounts are explicit local fixtures. Existing
+                    // fixtures may have been left pending by an earlier verification workflow,
+                    // which prevents the role-protected workspaces from being opened.
+                    if ($user->is_active !== true || $user->status !== 'active' || $user->email_verified_at === null) {
+                        $user->forceFill([
+                            'is_active' => true,
+                            'status' => 'active',
+                            'email_verified_at' => $user->email_verified_at ?? now(),
+                        ])->save();
+                    }
                     $roleId = $this->upsertId('roles', ['tenant_id' => $tenantId, 'name' => $spec['role']], [], false);
                     DB::table('user_tenant_memberships')->updateOrInsert(['user_id' => $user->id, 'tenant_id' => $tenantId], ['role_id' => $roleId]);
                     DB::table('user_role_assignments')->updateOrInsert(['user_id' => $user->id, 'role_id' => $roleId, 'tenant_id' => $tenantId, 'hospital_id' => $hospitalId, 'branch_id' => $branchId], ['created_at' => now()]);

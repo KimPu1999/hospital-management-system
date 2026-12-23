@@ -8,6 +8,13 @@ function localApiUrl(value: string): string {
   try { const url = new URL(value); if (['localhost', '127.0.0.1'].includes(url.hostname)) url.hostname = pageHost; return url.toString().replace(/\/+$/, ''); } catch { return value; }
 }
 
+function browserApiBase(value: string): string {
+  if (typeof window === 'undefined') return value;
+  return value.replace(/\/api\/v1\/?$/, '') === value
+    ? '/_medicore_api'
+    : '/_medicore_api/api/v1';
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -31,7 +38,7 @@ function csrfToken(): string | undefined {
 async function ensureCsrf(): Promise<void> {
   if (typeof window === 'undefined') return;
   if (csrfToken()) return;
-  if (!csrfRequest) csrfRequest = fetch(`${localApiUrl(BACKEND_ORIGIN)}/sanctum/csrf-cookie`, { credentials: 'include', headers: { Accept: 'application/json' } }).then((response) => { if (!response.ok) throw new ApiError('Unable to initialize secure session', response.status, 'CSRF_UNAVAILABLE'); }).finally(() => { csrfRequest = null; });
+  if (!csrfRequest) csrfRequest = fetch(`${browserApiBase(BACKEND_ORIGIN)}/sanctum/csrf-cookie`, { credentials: 'include', headers: { Accept: 'application/json' } }).then((response) => { if (!response.ok) throw new ApiError('Unable to initialize secure session', response.status, 'CSRF_UNAVAILABLE'); }).finally(() => { csrfRequest = null; });
   await csrfRequest;
 }
 
@@ -61,7 +68,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     else init.signal.addEventListener('abort', () => controller.abort(), { once: true });
   }
 
-  const url = `${localApiUrl(API_URL)}${path.startsWith('/') ? path : `/${path}`}`;
+  const url = `${browserApiBase(API_URL)}${path.startsWith('/') ? path : `/${path}`}`;
   const maxAttempts = method === 'GET' ? 2 : 1;
   try {
     let response: Response | undefined;

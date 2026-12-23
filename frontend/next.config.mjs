@@ -30,6 +30,9 @@ const securityHeaders = [
 const nextConfig = {
   outputFileTracingRoot: path.join(process.cwd()),
   async headers() { return [{ source: '/(.*)', headers: securityHeaders }]; },
+  async rewrites() {
+    return [{ source: '/_medicore_api/:path*', destination: `${backendOrigin}/:path*` }];
+  },
 };
 
 export default nextConfig;
